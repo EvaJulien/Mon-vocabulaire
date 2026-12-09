@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.5.2';
+const APP_VERSION = '3.6.0';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -166,7 +166,16 @@ const ui = { theme: 'all', q: '', libLang: null, openId: null, importText: '', a
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => joinDigits(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?;,]+$/, '').trim();
-const split = s => String(s).split(/[\/;]/).map(x => x.trim()).filter(Boolean);
+// every word and translation starts with a capital letter (scripts without capitals are left as they are)
+const cap = s => String(s).replace(/\p{L}/u, c => c.toLocaleUpperCase('fr'));
+const split = s => String(s).split(/[\/;]/).map(x => cap(x.trim())).filter(Boolean);
+// existing words written before the rule: fixed at start-up, only the words that change are saved
+function capExisting() {
+  [...words.values()].forEach(w => {
+    const en = w.en.map(cap), fr = w.fr.map(cap);
+    if (en.some((x, i) => x !== w.en[i]) || fr.some((x, i) => x !== w.fr[i])) update(w, { en, fr });
+  });
+}
 const midnight = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -241,7 +250,7 @@ function remoteBackend(db, id) {
     });
     words = m;
     applyTheme();
-    if (first) { first = false; startSessionIfNeeded(); installCheck(); firstRun(); }
+    if (first) { first = false; capExisting(); startSessionIfNeeded(); installCheck(); firstRun(); }
     render(true);
   }, () => { clearTimeout(timer); setStatus('Mots indisponibles pour le moment.'); });
   return {
@@ -286,7 +295,7 @@ async function boot() {
   else {
     backend = localBackend();
     setStatus(framed ? 'Mode hors ligne : les mots restent sur cet appareil.' : '');
-    applyTheme(); startSessionIfNeeded(); checkBadges(); installCheck(); firstRun(); render();
+    applyTheme(); capExisting(); startSessionIfNeeded(); checkBadges(); installCheck(); firstRun(); render();
     checkUpdate(false);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
   }
@@ -300,8 +309,8 @@ function lum(hex) {
 /* dark theme: badges and monsters drawn on the card colour (#161b2e), file name ending in -d.webp.
    Only the images listed here exist in a dark version; the others keep their white version. */
 // every badge has its dark version; monsters are added here as they are made
-const DARK_BOSS = new Set([]);
-const hasDark = base => base.startsWith('badge-') || DARK_BOSS.has(base);
+const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma"]);
+const hasDark = base => base.startsWith('badge-') || DARK_BOSS.has(base.replace(/^boss-/, ''));
 const isDark = () => cfg.theme.mode === 'dark' || (cfg.theme.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 function swapDark(root) {
   const dark = isDark();
@@ -846,7 +855,7 @@ function renderSprint() {
 
 /* monsters: creatures of the world's folklore, collected in the bestiary */
 // mode: 'both' (plume and oreille), 'w' (plume only) or 'e' (oreille only)
-// rar sets the hidden chance of appearing; cond: always, night, fullmoon, winter, winternight, summer, halloween, december, lunarny, korean
+// rar sets the hidden chance of appearing; cond: always, day, night, fullmoon, winter, winternight, summer, halloween, december, lunarny, korean
 const BEASTS = [
   { id: 'gobelin', name: 'Gobelin', from: 'Europe', reg: 'Europe', rar: 'Commun', cond: 'always', rules: ['classic'], mode: 'both',
     story: 'Les gobelins sont de petits êtres de la terre, laids et malicieux, qui vivent sous les collines, dans les mines et les recoins sombres des maisons. On les accusait de tout ce qui tournait mal : le lait qui tourne, les outils qui disparaissent, les chevaux retrouvés épuisés au matin, la crinière pleine de nœuds. Ils détestent la lumière et sortent la nuit, en bande, en ricanant. Certains se glissaient dans les fermes et y semaient le désordre tant qu\'on ne les avait pas chassés. Dans les mines, on les entendait frapper la roche au loin, sans jamais les voir.',
@@ -1351,7 +1360,421 @@ const BEASTS = [
     fact: 'Après sa mort, Héra l\'aurait placé dans le ciel : c\'est la constellation du Dragon.',
     meaning: 'Ladon est le gardien du trésor le plus précieux, l\'immortalité. Les héros qui veulent s\'en approcher doivent passer par lui.',
     origin: 'De la mythologie grecque. Hésiode et Apollodore racontent l\'histoire du jardin des Hespérides et des pommes d\'or.',
-    tip: 'Très rare. 20 mots sans la moindre faute : le vrai défi des Douze Travaux.' }
+    tip: 'Très rare. 20 mots sans la moindre faute : le vrai défi des Douze Travaux.' },
+  { id: "apophis", name: "Apophis", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Légendaire", cond: "night", rules: ["colossus", "greedy"], mode: "both",
+    story: "Apophis est le serpent géant du chaos, l'ennemi éternel du soleil. Chaque soir, quand le dieu-soleil Rê descend sous la terre à bord de sa barque, Apophis l'attend dans les ténèbres du monde des morts. Il est si long qu'il barre le fleuve souterrain, et son regard peut paralyser l'équipage. Il tente alors d'avaler la barque pour que le soleil ne se lève plus jamais. Chaque nuit, les dieux le combattent et le découpent, mais il ne meurt jamais vraiment : la nuit suivante, il est de retour. Quand le ciel s'assombrit en plein jour, c'est qu'Apophis a réussi à mordre le soleil, pour un instant seulement.",
+    fact: "Les prêtres égyptiens fabriquaient de petites figurines d'Apophis en cire, puis les piétinaient, crachaient dessus et les brûlaient, pour aider les dieux à le vaincre.",
+    meaning: "Apophis représente le désordre qui menace à chaque instant le monde bien rangé des dieux. Comme il revient toujours, le combat n'est jamais gagné pour de bon : il faut le recommencer chaque nuit pour que le soleil se lève. Chaque matin est donc une petite victoire sur le chaos.",
+    origin: "De l'Égypte ancienne. Il apparaît dans les textes depuis environ 2000 avant J.-C., et un « Livre pour repousser Apophis » était encore récité par les prêtres au IVe siècle avant J.-C.",
+    tip: "Il encaisse beaucoup et se nourrit de tes erreurs : vise juste du premier au dernier mot." },
+  { id: "serket", name: "Serket", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["strict"], mode: "both",
+    story: "Serket est la déesse-scorpion d'Égypte, et les scorpions géants sont ses gardiens. Elle peut tuer d'une piqûre, mais elle peut aussi guérir les venins : c'est elle qu'on implore quand quelqu'un est piqué. Un jour, la déesse Isis dut se cacher dans les marais avec son fils Horus. Serket lui envoya sept scorpions pour la protéger. Une femme riche refusa d'ouvrir sa porte à Isis, et l'un des scorpions, furieux, piqua son fils. Isis eut pitié de l'enfant et le sauva avec ses formules magiques, tandis qu'une pauvre femme qui l'avait accueillie fut récompensée.",
+    fact: "Dans le tombeau de Toutânkhamon, découvert en 1922, une statue dorée de Serket, un scorpion sur la tête, montait la garde autour du coffre qui contenait les organes du jeune roi.",
+    meaning: "Serket montre que ce qui tue peut aussi soigner : la déesse du venin est aussi celle qui le combat. Ses prêtres étaient d'ailleurs des guérisseurs, spécialistes des piqûres et des morsures, un vrai danger dans la vie de tous les jours en Égypte.",
+    origin: "De l'Égypte ancienne, où elle est vénérée depuis les premiers pharaons, il y a plus de 5 000 ans.",
+    tip: "Implacable : la moindre faute de frappe est une piqûre. Prends le temps d'écrire juste." },
+  { id: "bennou", name: "Bennou", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "day", rules: ["chrono"], mode: "both",
+    story: "Le Bennou est un grand héron sacré, l'oiseau du soleil. Au tout début du monde, quand rien n'existait encore qu'une eau sombre et immobile, une butte de terre sortit des flots. Le Bennou vint s'y poser et poussa un cri : c'est ce premier cri qui fit commencer le temps. On le vénérait à Héliopolis, la ville du soleil, où il se perchait sur une pierre sacrée. Comme le soleil qui meurt chaque soir et renaît chaque matin, le Bennou se renouvelle sans fin, et il revient à intervalles réguliers pour annoncer une nouvelle ère.",
+    fact: "La NASA a donné son nom à l'astéroïde Bennu, d'où la sonde OSIRIS-REx a rapporté des poussières sur Terre en 2023.",
+    meaning: "Le Bennou est l'image du recommencement : chaque lever de soleil, chaque crue du Nil, chaque nouvelle année. Les Grecs, qui en ont entendu parler en Égypte, s'en sont inspirés pour créer le phénix, l'oiseau qui renaît de ses cendres.",
+    origin: "De l'Égypte ancienne, surtout de la ville d'Héliopolis. L'historien grec Hérodote le décrit vers 450 avant J.-C. sous le nom de phénix.",
+    tip: "Il ne se montre qu'en plein jour et ne te laisse que 10 secondes par mot : réponds vite." },
+  { id: "momie", name: "Momie gardienne", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Nocturne", cond: "night", rules: ["greedy"], mode: "both",
+    story: "Les Égyptiens embaumaient leurs morts pour que leur corps traverse l'éternité. On vidait le corps, on le séchait dans du sel pendant des semaines, puis on l'enveloppait de centaines de mètres de bandelettes et d'amulettes. La momie était ensuite enfermée dans un tombeau, avec tout ce dont le défunt aurait besoin dans l'au-delà. Des malédictions gravées à l'entrée menaçaient les pilleurs. Quand le tombeau de Toutânkhamon fut ouvert en 1922 et que son mécène mourut quelques mois plus tard, toute l'Europe parla d'une « malédiction du pharaon » : on imagina alors des momies qui se lèvent la nuit pour punir ceux qui troublent leur repos.",
+    fact: "Jusqu'au XVIIIe siècle, des momies égyptiennes réduites en poudre étaient vendues en Europe comme médicament, sous le nom de « mumie ».",
+    meaning: "Pour les Égyptiens, la momie n'avait rien d'un monstre : c'était la promesse d'une vie éternelle. La momie qui marche est née bien plus tard, de la fascination et de la peur des Européens devant ces tombeaux qu'ils pillaient. Elle raconte surtout la crainte de déranger les morts.",
+    origin: "L'embaumement est pratiqué en Égypte pendant plus de 3 000 ans. La momie vivante apparaît dans les romans européens au XIXe siècle, puis au cinéma en 1932.",
+    tip: "Chaque erreur lui rend un peu de vie : ne la laisse pas se refaire une santé." },
+  { id: "sobek", name: "Sobek", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Sobek est le dieu-crocodile du Nil, et les grands crocodiles sacrés sont ses envoyés. On raconte que le Nil lui-même est né de sa sueur. Il est le maître des eaux, de la fertilité et de la force brute, celui qui protège le pharaon et ses armées. Dans la ville de Crocodilopolis, un crocodile vivant incarnait le dieu : il vivait dans un bassin du temple, paré de boucles d'oreilles en or et de bracelets, et les prêtres le nourrissaient de viande, de gâteaux et de vin. Mais Sobek reste un crocodile : imprévisible, il peut aussi bien protéger que dévorer.",
+    fact: "À Kom Ombo, en Égypte, un musée expose des dizaines de crocodiles momifiés, retrouvés dans un cimetière qui leur était réservé.",
+    meaning: "Sobek montre comment les Égyptiens vivaient avec un danger quotidien : plutôt que de seulement craindre les crocodiles du Nil, ils en ont fait un dieu à respecter et à amadouer. Sa force sauvage devenait ainsi une protection.",
+    origin: "De l'Égypte ancienne, où il est vénéré depuis plus de 4 000 ans, surtout dans la région du Fayoum et à Kom Ombo.",
+    tip: "Un colosse : 20 mots et 5 vies. Garde ton souffle jusqu'au bout." },
+  { id: "khepri", name: "Scarabée de Khépri", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "always", rules: ["hydra"], mode: "both",
+    story: "Les Égyptiens observaient le scarabée qui roule devant lui une boule de bouse bien plus grosse que lui. Ils y virent une image du ciel : chaque matin, un scarabée géant, Khépri, pousse le soleil au-dessus de l'horizon comme sa boule. Ils croyaient aussi que les petits scarabées naissaient tout seuls de cette boule, sans parents. Khépri devint donc le dieu du soleil levant et de la naissance de toutes choses. Son nom veut dire « celui qui vient à l'existence ».",
+    fact: "Les vrais bousiers se repèrent la nuit grâce à la Voie lactée pour rouler leur boule en ligne droite : c'est le premier animal connu à s'orienter ainsi.",
+    meaning: "Le scarabée était le symbole de la renaissance : comme le soleil qui revient chaque matin, le mort devait renaître dans l'au-delà. On plaçait donc un scarabée de pierre sur le cœur des momies, et des milliers d'amulettes en forme de scarabée protégeaient les vivants.",
+    origin: "De l'Égypte ancienne. Les amulettes-scarabées sont parmi les objets égyptiens les plus répandus, fabriquées pendant plus de 2 000 ans.",
+    tip: "Chaque erreur ajoute un mot au combat : mieux vaut être sûr de toi." },
+  { id: "chacal", name: "Chacal d'Anubis", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "always", rules: ["classic"], mode: "both",
+    story: "Dans l'Égypte ancienne, on voyait rôder les chacals au bord du désert, là où l'on enterrait les morts. Pour protéger les tombes, on fit de ce rôdeur un dieu : Anubis, à tête de chacal noir. C'est lui qui inventa l'embaumement, en préparant le corps du dieu Osiris. Il accueille les morts, les guide dans l'au-delà, et tient la balance où l'on pèse leur cœur. Ses chacals sacrés gardent les nécropoles : malheur à qui vient y voler les offrandes.",
+    fact: "Des analyses génétiques ont montré en 2015 que le « chacal » d'Égypte est en réalité un loup, le loup doré africain.",
+    meaning: "Anubis est l'exemple parfait d'un danger transformé en protecteur. Le chacal qui fouillait les tombes devint le gardien des morts, et sa couleur noire, celle de la terre fertile du Nil et des corps embaumés, devint un symbole de renaissance.",
+    origin: "De l'Égypte ancienne, où Anubis est l'un des plus anciens dieux, vénéré depuis plus de 5 000 ans.",
+    tip: "Un combat classique : reste concentré et le gardien te laissera passer." },
+  { id: "taweret", name: "Taweret", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Taweret, « la Grande », est une déesse au corps d'hippopotame femelle, aux pattes de lionne et au dos de crocodile. Elle a l'air terrifiante, et c'est voulu : elle effraie les démons qui rôdent autour des maisons. Elle protège les femmes enceintes, les mères et les nouveau-nés pendant la naissance, le moment le plus dangereux de la vie. Les familles égyptiennes la sculptaient sur les lits, les appuie-tête et les amulettes, et elle montait la garde la nuit près de ceux qui dormaient.",
+    fact: "Les Égyptiens voyaient Taweret dans le ciel : une constellation du nord, près de l'étoile Polaire, la représentait.",
+    meaning: "Taweret montre que la force peut être douce. Les Égyptiens savaient qu'une mère hippopotame est l'un des animaux les plus dangereux quand elle défend son petit : ils en ont fait la protectrice de toutes les mères.",
+    origin: "De l'Égypte ancienne, où elle est surtout vénérée dans les maisons, plus que dans les grands temples, depuis plus de 4 000 ans.",
+    tip: "Un colosse au grand cœur : 20 mots et 5 vies, garde ton calme." },
+  { id: "medjed", name: "Médjed", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "night", rules: ["chrono"], mode: "both",
+    story: "Médjed est l'une des créatures les plus mystérieuses d'Égypte. Le Livre des Morts, recueil de formules pour voyager dans l'au-delà, ne lui consacre qu'une phrase : il est « celui qui frappe », qui lance des rayons de ses yeux, et que personne ne peut voir. Il ferait partie des êtres qui veillent sur la maison d'Osiris, le dieu des morts. Un seul papyrus le dessine, comme une forme drapée d'un grand voile, avec deux yeux et deux pieds. C'est tout ce qu'on sait de lui, et cela suffit à le rendre inquiétant.",
+    fact: "En 2012, son dessin exposé à Tokyo a fait de Médjed une star d'Internet au Japon, où il apparaît depuis dans des jeux vidéo et des dessins animés.",
+    meaning: "Médjed rappelle que nous ne connaissons qu'une petite partie des croyances égyptiennes : beaucoup de dieux et de gardiens ne nous ont laissé qu'un nom et une phrase. Il incarne les forces invisibles qui surveillent le monde des morts.",
+    origin: "Du Livre des Morts égyptien. Son seul portrait connu figure sur le papyrus Greenfield, vers 1050 avant J.-C., conservé au British Museum à Londres.",
+    tip: "On ne le voit pas venir : 10 secondes par mot, ne te laisse pas surprendre." },
+  { id: "seth", name: "La Bête de Seth", from: "Égypte", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["strict"], mode: "both",
+    story: "Seth est le dieu du désert, des tempêtes et du désordre, et la bête qui le représente ne ressemble à aucun animal connu : un museau long et courbé, des oreilles hautes et carrées, une queue raide et fourchue. Jaloux de son frère Osiris, Seth l'enferma dans un coffre et le jeta dans le Nil, puis découpa son corps. Il affronta ensuite pendant quatre-vingts ans Horus, le fils d'Osiris, pour le trône d'Égypte. Pourtant, Seth n'est pas qu'un méchant : chaque nuit, c'est lui, le plus fort des dieux, qui se tient à la proue de la barque du soleil pour repousser le serpent Apophis.",
+    fact: "Les savants ne savent toujours pas quel animal a inspiré la Bête de Seth : on a proposé l'oryctérope, le lévrier, le chacal ou même un animal disparu.",
+    meaning: "Seth montre que les Égyptiens ne voyaient pas le monde en noir et blanc : la violence et le chaos sont dangereux, mais on en a aussi besoin pour combattre un chaos encore pire. Le désordre fait partie de l'équilibre du monde.",
+    origin: "De l'Égypte ancienne, où Seth est vénéré depuis les tout premiers pharaons. Le roi Péribsen, il y a près de 4 700 ans, plaça même sa bête au-dessus de son nom.",
+    tip: "Implacable : aucune faute de frappe n'est pardonnée par le dieu du chaos." },
+  { id: "orochi", name: "Yamata no Orochi", from: "Japon", reg: "Asie", rar: "Légendaire", cond: "night", rules: ["colossus", "regen"], mode: "both",
+    story: "Yamata no Orochi est un serpent-dragon à huit têtes et huit queues, si immense que son corps couvre huit vallées et huit collines. Des mousses, des cyprès et des cèdres poussent sur son dos, ses yeux sont rouges comme des cerises d'hiver et son ventre ruisselle de sang. Chaque année, il venait dévorer l'une des huit filles d'un vieux couple du pays d'Izumo. Il ne restait plus que la dernière, Kushinada, quand arriva Susanoo, le dieu des tempêtes, chassé du ciel. Il changea la jeune fille en peigne pour la cacher dans ses cheveux, puis fit préparer huit cuves d'un saké très fort. Orochi plongea une tête dans chaque cuve, but tout et s'endormit. Susanoo le découpa alors en morceaux, et dans l'une des queues, sa lame se brisa sur une épée merveilleuse.",
+    fact: "Cette épée, Kusanagi, fait partie des trois trésors sacrés de l'empereur du Japon. Elle serait gardée au sanctuaire d'Atsuta, à Nagoya, mais personne n'a le droit de la voir.",
+    meaning: "Orochi représente les forces sauvages de la nature, peut-être les crues des rivières d'Izumo qui ravageaient les rizières chaque année. En le tuant par la ruse plutôt que par la force, Susanoo montre que l'intelligence vient à bout des monstres les plus énormes.",
+    origin: "Des plus anciens livres du Japon, le Kojiki (712) et le Nihon shoki (720), qui racontent les origines du pays et de la famille impériale.",
+    tip: "Huit têtes et une santé de fer : il se régénère si tu traînes. Enchaîne les bonnes réponses." },
+  { id: "nue", name: "Nue", from: "Japon", reg: "Asie", rar: "Rare", cond: "night", rules: ["strict"], mode: "both",
+    story: "Le Nue est une chimère de la nuit, avec une tête de singe, un corps de tanuki, des pattes de tigre et un serpent à la place de la queue. Une année, l'empereur tomba gravement malade. Chaque nuit, vers deux heures, un nuage noir se posait sur le palais, et l'on entendait un cri lugubre. On appela le meilleur archer du pays, Minamoto no Yorimasa. Une nuit, il visa le cœur du nuage et tira : une créature tomba du ciel, et son serviteur l'acheva d'un coup de sabre. C'était le Nue. L'empereur guérit aussitôt, et le corps du monstre fut mis dans une barque et abandonné au fil de l'eau.",
+    fact: "« Nue » était d'abord le nom d'un oiseau, la grive dorée, dont le chant nocturne et plaintif effrayait les Japonais. Aujourd'hui, on dit d'une personne ou d'une chose difficile à classer qu'elle est « comme un nue ».",
+    meaning: "Le Nue est fait de morceaux d'animaux qui ne vont pas ensemble : il incarne ce qu'on ne comprend pas, la maladie mystérieuse qui frappe sans raison. L'archer qui l'abat montre que le courage et l'adresse peuvent chasser le mal.",
+    origin: "Du Dit des Heike, un grand récit de guerre japonais du XIIIe siècle, qui raconte la chute du clan Taira.",
+    tip: "Implacable : pas une seule faute de frappe, comme une flèche qui doit toucher le cœur." },
+  { id: "omukade", name: "Ōmukade", from: "Japon", reg: "Asie", rar: "Rare", cond: "always", rules: ["hydra"], mode: "both",
+    story: "L'Ōmukade est un mille-pattes géant qui vivait sur le mont Mikami, si long qu'il faisait sept fois et demie le tour de la montagne. Il dévorait les dragons du lac Biwa. Un jour, le roi-dragon du lac prit la forme d'un serpent et se coucha en travers d'un pont. Tout le monde avait peur de passer, sauf le guerrier Fujiwara no Hidesato, qui l'enjamba sans hésiter. Impressionné, le roi-dragon lui demanda de l'aider. Hidesato tira deux flèches sur le mille-pattes : elles rebondirent sur sa carapace. Pour la troisième, il mouilla la pointe de sa salive, qu'on disait mortelle pour les mille-pattes, et elle se planta dans la tête du monstre.",
+    fact: "Le roi-dragon récompensa Hidesato avec un sac de riz qui ne se vidait jamais, d'où son surnom : Tawara Tōda, « Tōda au sac de riz ».",
+    meaning: "Ce récit célèbre le courage et la ruse du héros, qui réussit là où la force seule échoue. Le mille-pattes, qui n'a peur de rien et n'avance jamais à reculons, était aussi admiré : certains samouraïs le portaient en emblème.",
+    origin: "Du folklore japonais, raconté depuis le Moyen Âge autour du lac Biwa, près de Kyoto.",
+    tip: "Comme ses pattes, les mots se multiplient à chaque erreur : vise juste." },
+  { id: "gashadokuro", name: "Gashadokuro", from: "Japon", reg: "Asie", rar: "Nocturne", cond: "night", rules: ["colossus"], mode: "both",
+    story: "Le Gashadokuro est un squelette géant, quinze fois plus grand qu'un homme. On dit qu'il se forme avec les ossements de tous ceux qui sont morts de faim ou sur les champs de bataille sans être enterrés. Leur colère se rassemble jusqu'à devenir ce colosse. La nuit, il erre dans la campagne. On l'entend avant de le voir : ses os s'entrechoquent avec un bruit de « gasha gasha ». S'il trouve un voyageur seul, il le saisit et lui arrache la tête. Personne ne peut le tuer, puisqu'il est déjà mort : il faut se cacher et attendre qu'il passe.",
+    fact: "Son image vient d'une célèbre estampe d'Utagawa Kuniyoshi, vers 1844, où une sorcière fait surgir un squelette géant qui se penche par-dessus un rideau.",
+    meaning: "Le Gashadokuro rappelle qu'il faut honorer et enterrer les morts : ceux qu'on oublie reviennent hanter les vivants. Il donne aussi une forme effrayante aux souvenirs des famines et des guerres.",
+    origin: "C'est un yōkai récent : il apparaît dans des livres japonais sur les monstres au milieu du XXe siècle, inspiré par l'estampe de Kuniyoshi.",
+    tip: "Un colosse d'os : 20 mots et 5 vies, tiens la distance." },
+  { id: "umibozu", name: "Umibōzu", from: "Japon", reg: "Asie", rar: "Rare", cond: "always", rules: ["greedy"], mode: "both",
+    story: "Umibōzu, « le moine de la mer », surgit la nuit quand la mer est parfaitement calme. Une immense tête noire et lisse sort de l'eau près d'un bateau, avec deux yeux pâles, puis des épaules gigantesques. Parfois, il ne dit rien et brise le navire. Parfois, il demande un tonneau ou une louche. Les marins savent qu'il ne faut pas lui donner une louche normale : il s'en servirait pour remplir le bateau d'eau et le couler. Il faut lui tendre une louche percée, ou un tonneau sans fond. Il s'épuise alors à écoper en vain, et l'équipage peut s'enfuir.",
+    fact: "Certains pensent que les récits d'Umibōzu viennent de vagues scélérates, ces murs d'eau qui surgissent soudain d'une mer calme et peuvent couler un grand navire.",
+    meaning: "Umibōzu est la peur de la mer elle-même : un danger immense qui sort de nulle part, même par beau temps. L'histoire de la louche percée apprend qu'on peut survivre à plus fort que soi par la ruse et le sang-froid.",
+    origin: "Du folklore des pêcheurs japonais, très répandu à l'époque d'Edo (XVIIe-XIXe siècles).",
+    tip: "Chaque erreur lui rend de la vie : ne lui tends pas la louche." },
+  { id: "nekomata", name: "Nekomata", from: "Japon", reg: "Asie", rar: "Commun", cond: "night", rules: ["chrono"], mode: "both",
+    story: "Au Japon, on disait qu'un chat qui vit très vieux finit par changer. Sa queue s'allonge, puis se fend en deux : il devient un nekomata. Il marche alors sur ses pattes arrière, parle comme un humain et se met à jouer des tours aux gens de la maison. On raconte qu'il peut faire danser les morts comme des marionnettes. Les nekomata les plus sauvages quittent les villages et vivent dans les montagnes, où ils attaquent les voyageurs qui s'attardent la nuit.",
+    fact: "Le chat japonais à queue courte, le bobtail, était apprécié au Japon, et on raconte qu'une partie de son succès venait de la peur que les chats à longue queue ne deviennent un jour des nekomata.",
+    meaning: "Le nekomata montre le double visage du chat : un compagnon tendre le jour, un mystérieux chasseur la nuit. Il exprimait aussi une vieille idée japonaise : tout ce qui vit très longtemps finit par acquérir des pouvoirs.",
+    origin: "Du folklore japonais. Le moine Kenkō en parle déjà vers 1330 dans ses Heures oisives, et le nekomata devient très populaire à l'époque d'Edo.",
+    tip: "Il a de la ressource : 10 secondes par mot, garde le rythme." },
+  { id: "kamaitachi", name: "Kamaitachi", from: "Japon", reg: "Asie", rar: "Commun", cond: "always", rules: ["chrono"], mode: "both",
+    story: "Dans les montagnes du Japon, il arrive qu'un voyageur se retrouve soudain avec une longue entaille à la jambe, sans avoir rien vu ni rien senti, et sans presque saigner. C'est l'œuvre du kamaitachi, la « belette-faucille ». Ces belettes voyagent dans les tourbillons de vent, avec des lames à la place des pattes. Elles vont souvent par trois : la première fait tomber le voyageur, la deuxième le coupe, et la troisième pose un remède sur la plaie pour qu'elle ne fasse pas mal. Elles disparaissent avant même qu'on ait compris ce qui s'est passé.",
+    fact: "On a longtemps expliqué ces coupures par un « vide d'air » créé par le vent. En réalité, elles viendraient surtout de la peau qui se fend sous l'effet du froid et du vent sec.",
+    meaning: "Le kamaitachi donnait une explication à un phénomène réel et mystérieux : les coupures nettes et sans douleur qui apparaissaient en plein hiver. Le trio de belettes qui blesse puis soigne montre aussi que les yōkai ne sont pas toujours purement méchants.",
+    origin: "Du folklore des régions froides et montagneuses du Japon. Le peintre Toriyama Sekien l'a dessiné en 1776 dans son célèbre livre de yōkai.",
+    tip: "Rapide comme le vent : 10 secondes par mot, ne réfléchis pas trop." },
+  { id: "ushioni", name: "Ushi-oni", from: "Japon", reg: "Asie", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "L'Ushi-oni, le « démon-taureau », rôde sur les plages et au bord des rivières de l'ouest du Japon. Il a la tête cornue d'un taureau et le corps d'une araignée géante, ou parfois celui d'un démon. Son souffle est empoisonné, et il dévore ceux qui s'approchent trop de l'eau. On dit qu'il travaille parfois avec la Nure-onna, une femme-serpent qui tend un bébé aux passants : celui qui le prend ne peut plus le lâcher, car l'enfant devient lourd comme une pierre, et l'Ushi-oni n'a plus qu'à surgir.",
+    fact: "À Uwajima, sur l'île de Shikoku, une fête de l'Ushi-oni a lieu chaque été : des chars géants en forme de démon-taureau, longs de plusieurs mètres, défilent dans les rues pour chasser le mal.",
+    meaning: "L'Ushi-oni incarne les dangers du bord de l'eau, où l'on peut se noyer en un instant. Dans certaines régions, il a changé de camp : le monstre qui faisait peur est devenu un protecteur qui chasse les mauvais esprits.",
+    origin: "Du folklore de l'ouest du Japon, surtout de l'île de Shikoku et de la région de Shimane, connu depuis l'époque d'Edo.",
+    tip: "Un colosse : 20 mots et 5 vies. Ne lâche rien." },
+  { id: "kasaobake", name: "Kasa-obake", from: "Japon", reg: "Asie", rar: "Commun", cond: "always", rules: ["classic"], mode: "w",
+    story: "Au Japon, on raconte qu'un objet qui atteint cent ans peut recevoir une âme et devenir un tsukumogami. Le plus célèbre d'entre eux est le Kasa-obake, la vieille ombrelle en papier oubliée au fond d'un placard. Un jour, elle se réveille : un gros œil s'ouvre au milieu de la toile, une longue langue sort, et le manche se change en une jambe unique. Elle sautille alors dans les rues les soirs de pluie, pour surprendre et effrayer les passants. Elle est rarement dangereuse, mais elle n'aime pas qu'on l'ait jetée.",
+    fact: "Le Kasa-obake n'apparaît presque dans aucune histoire ancienne : il est surtout connu par les images et les jeux de cartes de yōkai, très populaires chez les enfants japonais.",
+    meaning: "Les tsukumogami rappelaient qu'il faut respecter les objets et ne pas les jeter à la légère. Un objet maltraité ou abandonné pouvait se venger. C'est une façon amusante d'apprendre à prendre soin de ses affaires.",
+    origin: "Du folklore japonais de l'époque d'Edo (XVIIe-XIXe siècles), où il apparaît surtout dans les estampes et les illustrations.",
+    tip: "Il ne se chasse qu'à vue : garde l'œil ouvert, lui aussi te regarde." },
+  { id: "baku", name: "Baku", from: "Japon", reg: "Asie", rar: "Commun", cond: "night", rules: ["classic"], mode: "both",
+    story: "Le Baku est une chimère étrange, avec une trompe et des défenses d'éléphant, un corps d'ours, des pattes de tigre et une queue de bœuf. Il se nourrit des cauchemars. Au Japon, quand un enfant se réveille d'un mauvais rêve, il peut appeler trois fois : « Baku, mange-le ! » La créature vient alors avaler le cauchemar pour qu'il ne revienne pas. Mais il ne faut pas l'appeler trop souvent : on dit qu'un Baku encore affamé pourrait aussi dévorer les beaux rêves et les espoirs.",
+    fact: "En japonais, le tapir s'appelle aussi « baku » : à cause de sa trompe, on lui a donné le nom de la créature.",
+    meaning: "Le Baku est un gardien du sommeil : il transforme la peur des cauchemars en quelque chose qu'on peut chasser. On brodait son image sur les oreillers et on la plaçait près des lits pour dormir en paix.",
+    origin: "Il vient de Chine, où on l'appelle mo, puis il est arrivé au Japon au Moyen Âge, où il est devenu le mangeur de rêves.",
+    tip: "Un combat classique : tu n'as rien à craindre de lui, sauf l'inattention." },
+  { id: "leviathan", name: "Léviathan", from: "Proche-Orient", reg: "Afrique et Moyen-Orient", rar: "Légendaire", cond: "always", rules: ["colossus", "regen"], mode: "both",
+    story: "Le Léviathan est le monstre marin le plus redoutable de la Bible, un immense serpent-dragon des profondeurs. Le livre de Job le décrit ainsi : ses écailles sont serrées comme des boucliers, aucune épée ne peut le percer, des flammes jaillissent de sa gueule et de la fumée de ses narines, et quand il nage, il fait bouillonner la mer comme une marmite. Aucun homme ne peut le capturer : seul Dieu, qui l'a créé, peut le vaincre. Une vieille tradition raconte qu'à la fin des temps, il sera tué et que sa chair servira au grand festin des justes.",
+    fact: "En hébreu moderne, « livyatan » est tout simplement le mot qui désigne la baleine.",
+    meaning: "Le Léviathan incarne la mer sauvage et le chaos que l'homme ne peut pas dompter. Il montre la petitesse des humains face aux forces de la nature. En 1651, le philosophe Thomas Hobbes a donné son nom à l'État tout-puissant, un géant fait de tous les citoyens.",
+    origin: "De la Bible hébraïque (livres de Job, des Psaumes et d'Isaïe). Il vient d'un monstre plus ancien, Lotan, cité sur des tablettes de la ville d'Ougarit, en Syrie, vers 1300 avant J.-C.",
+    tip: "Un colosse qui se régénère : frappe vite et sans t'arrêter." },
+  { id: "scylla", name: "Scylla", from: "Grèce", reg: "Europe", rar: "Rare", cond: "always", rules: ["hydra"], mode: "both",
+    story: "Scylla était autrefois une belle nymphe. Le dieu marin Glaucos tomba amoureux d'elle, mais la magicienne Circé, jalouse, versa un poison dans l'eau où Scylla se baignait. Le bas de son corps se changea en une meute de chiens monstrueux qui aboient sans fin. Désespérée, elle se cacha dans une grotte du détroit qui sépare l'Italie de la Sicile. De là, elle lance ses six têtes au bout de longs cous pour saisir les marins sur les navires qui passent. Quand Ulysse franchit le détroit, il perdit ainsi six de ses compagnons, un par tête.",
+    fact: "Sur la côte italienne, face à la Sicile, un village porte encore son nom : Scilla, construit au pied du rocher où l'on situait sa grotte.",
+    meaning: "Scylla montre qu'on ne peut pas toujours éviter de perdre quelque chose : Ulysse choisit de passer près d'elle en sacrifiant six hommes, plutôt que de risquer de perdre tout le navire face à Charybde. C'est l'image d'un choix difficile entre deux dangers.",
+    origin: "De la mythologie grecque. Elle apparaît dans l'Odyssée d'Homère, vers le VIIIe siècle avant J.-C. ; l'histoire de sa transformation est racontée par le poète latin Ovide.",
+    tip: "Chaque erreur ajoute une tête au combat : reste précis." },
+  { id: "charybde", name: "Charybde", from: "Grèce", reg: "Europe", rar: "Rare", cond: "always", rules: ["greedy"], mode: "both",
+    story: "Charybde était la fille de Poséidon, le dieu de la mer. Elle était si vorace que Zeus, furieux, la foudroya et la jeta au fond de la mer. Depuis, elle n'est plus qu'une gueule géante cachée sous un rocher, face à la grotte de Scylla. Trois fois par jour, elle avale d'un coup toute l'eau du détroit, avec les navires qui s'y trouvent, puis la recrache dans un tourbillon terrible. Ulysse lui échappa de justesse : quand son radeau fut aspiré, il s'agrippa à un figuier qui poussait sur le rocher et attendit qu'elle recrache les débris.",
+    fact: "L'expression « tomber de Charybde en Scylla » veut dire échapper à un danger pour tomber dans un autre encore pire.",
+    meaning: "Charybde est la mer qui engloutit tout. Les marins grecs connaissaient les courants violents et les tourbillons du détroit de Messine : Charybde leur donnait un visage. Elle rappelle qu'il faut parfois accepter un risque pour en éviter un plus grand.",
+    origin: "De la mythologie grecque, dans l'Odyssée d'Homère, vers le VIIIe siècle avant J.-C. Les tourbillons du détroit de Messine, entre l'Italie et la Sicile, sont bien réels.",
+    tip: "Vorace : chaque erreur lui rend de la vie. Ne la nourris pas." },
+  { id: "cetus", name: "Cétus", from: "Grèce", reg: "Europe", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Cétus est le monstre marin que Poséidon envoya ravager le royaume d'Éthiopie. La reine Cassiopée s'était vantée d'être plus belle que les nymphes de la mer, et le dieu voulait la punir. Pour calmer sa colère, un oracle ordonna de livrer au monstre la princesse Andromède. On l'enchaîna donc à un rocher, face à la mer. Cétus surgissait des flots quand le héros Persée, qui revenait de tuer Méduse, passa dans le ciel avec ses sandales ailées. Il plongea sur le monstre et le tua, puis épousa Andromède.",
+    fact: "Le mot « cétacé », qui désigne les baleines et les dauphins, vient du grec kêtos, le nom de ce monstre. Il a aussi sa constellation : la Baleine.",
+    meaning: "Cétus punit l'orgueil de la reine, mais c'est la princesse innocente qui doit payer : une injustice que seul le courage d'un héros peut réparer. Il représente aussi la mer menaçante qui pouvait détruire les côtes et les villes.",
+    origin: "De la mythologie grecque, racontée notamment par le poète latin Ovide dans ses Métamorphoses, au Ier siècle.",
+    tip: "Un colosse des mers : 20 mots et 5 vies, tiens bon." },
+  { id: "aspidochelone", name: "Aspidochélone", from: "Bestiaires médiévaux", reg: "Europe", rar: "Rare", cond: "day", rules: ["colossus"], mode: "both",
+    story: "L'aspidochélone est une tortue de mer, ou une baleine selon les récits, si gigantesque qu'elle dort à la surface pendant des années. Le sable, les rochers, puis l'herbe et les arbres recouvrent son dos, et elle ressemble à une île. Des marins l'aperçoivent, y jettent l'ancre et descendent à terre. Mais quand ils allument un feu pour faire cuire leur repas, la chaleur réveille la créature. Elle plonge d'un coup au fond de l'océan et entraîne avec elle le navire et tout l'équipage. Quand elle a faim, elle ouvre la gueule et souffle une odeur si douce que les poissons viennent s'y jeter.",
+    fact: "Dans la légende de saint Brendan, un moine irlandais du VIe siècle, l'équipage célèbre Pâques sur une « île » qui se révèle être une baleine géante. Sinbad le marin vit la même aventure dans les Mille et Une Nuits.",
+    meaning: "Au Moyen Âge, l'aspidochélone servait de leçon : elle représentait le diable, qui paraît sûr et accueillant pour mieux entraîner les imprudents. Elle rappelle de se méfier des apparences.",
+    origin: "Du Physiologus, un livre grec sur les animaux écrit entre le IIe et le IVe siècle, puis des bestiaires du Moyen Âge, qui l'ont copiée pendant mille ans.",
+    tip: "Un colosse lent mais endurant : 20 mots et 5 vies, ne t'endors pas sur son dos." },
+  { id: "lusca", name: "Lusca", from: "Bahamas", reg: "Amériques", rar: "Commun", cond: "always", rules: ["strict"], mode: "both",
+    story: "Aux Bahamas, au large de l'île d'Andros, la mer est percée de « trous bleus » : des puits sous-marins d'un bleu profond, qui plongent à des dizaines de mètres. C'est là que vit la Lusca, moitié requin, moitié pieuvre. Sa tête de requin attrape les nageurs, et ses longs tentacules les entraînent au fond de son trou. Quand l'eau se met à tourbillonner à la surface d'un trou bleu, les pêcheurs disent que la Lusca respire : elle aspire l'eau, puis la recrache. Personne ne s'approche alors.",
+    fact: "Les trous bleus « respirent » vraiment : avec les marées, l'eau y entre puis en ressort, ce qui crée des tourbillons et des courants très dangereux pour les plongeurs.",
+    meaning: "La Lusca donne un visage à un vrai danger : les courants invisibles des trous bleus, qui ont noyé de nombreux nageurs et plongeurs. Comme beaucoup de monstres marins, elle apprend à respecter la mer.",
+    origin: "Du folklore des Bahamas, surtout de l'île d'Andros, transmis par les pêcheurs.",
+    tip: "Implacable : aucune faute de frappe, sinon ses tentacules t'entraînent au fond." },
+  { id: "makara", name: "Makara", from: "Inde", reg: "Asie", rar: "Commun", cond: "always", rules: ["classic"], mode: "both",
+    story: "Le Makara est le gardien des eaux de l'Inde, une créature à tête de crocodile ou d'éléphant, avec une trompe recourbée, et un corps de poisson qui finit en une queue de paon. C'est la monture de la déesse Gangā, le fleuve sacré, et de Varuna, le dieu des océans. On le sculpte à l'entrée des temples, sur les arches des portes : il crache des guirlandes de fleurs ou des flots d'eau pour protéger ceux qui entrent. Il garde aussi le seuil entre le monde des hommes et celui des dieux.",
+    fact: "En Inde, le signe astrologique du Capricorne s'appelle Makara, et la grande fête de Makar Sankranti, en janvier, célèbre l'entrée du soleil dans son signe.",
+    meaning: "Le Makara mêle des animaux de la terre et de l'eau : il représente le passage d'un monde à l'autre et la force fertile des fleuves. C'est un protecteur, pas un monstre à abattre.",
+    origin: "De l'Inde ancienne, dans les traditions hindoues et bouddhistes. On le retrouve sculpté dans toute l'Asie du Sud et du Sud-Est, jusqu'au Cambodge et en Indonésie.",
+    tip: "Un combat classique : le gardien laisse passer ceux qui restent attentifs." },
+  { id: "hippocampe", name: "Hippocampe de Poséidon", from: "Grèce", reg: "Europe", rar: "Commun", cond: "day", rules: ["chrono"], mode: "both",
+    story: "Les hippocampes sont les chevaux de la mer, avec l'avant d'un cheval et l'arrière d'un poisson. Ils tirent le char doré de Poséidon, le dieu des océans. Dans l'Iliade d'Homère, quand Poséidon part à la guerre, il attelle ses chevaux aux sabots de bronze et à la crinière d'or, et son char file sur les vagues si vite que l'essieu ne se mouille même pas. Les créatures de la mer sortent de leurs cachettes pour saluer leur roi. Les hippocampes servaient aussi de montures aux nymphes et aux dieux marins.",
+    fact: "Le petit poisson appelé hippocampe porte leur nom, tout comme une partie du cerveau qui sert à la mémoire, à cause de sa forme qui rappelle celle d'un hippocampe.",
+    meaning: "Le cheval était la fierté des Grecs, et la mer leur grand domaine : l'hippocampe unit les deux. Il exprime la puissance des vagues, qui galopent comme des chevaux sauvages.",
+    origin: "De la mythologie grecque, puis romaine. On le voit sur des mosaïques, des vases et des fontaines depuis l'Antiquité, comme la fontaine de Trevi à Rome.",
+    tip: "Rapide comme les vagues : 10 secondes par mot." },
+  { id: "bakekujira", name: "Bake-kujira", from: "Japon", reg: "Asie", rar: "Nocturne", cond: "night", rules: ["chrono"], mode: "both",
+    story: "Par une nuit de pluie, au large de la région d'Izumo, des pêcheurs aperçurent une forme blanche qui nageait près de la côte. Croyant voir une baleine, ils prirent leurs harpons et ramèrent vers elle. En s'approchant, ils virent qu'il s'agissait d'un squelette de baleine, sans chair ni peau, qui nageait comme une baleine vivante. Leurs harpons passaient à travers les os sans rien toucher. Des oiseaux et des poissons étranges tournaient autour d'elle. Puis la baleine fantôme disparut vers le large, et l'on dit qu'elle apporta la maladie et le malheur au village.",
+    fact: "Au Japon, les villages de chasseurs de baleines élevaient des tombes et des stèles pour honorer les baleines tuées, et on y priait pour leurs âmes.",
+    meaning: "La Bake-kujira serait l'esprit d'une baleine tuée qui revient se venger. Elle exprime le malaise de ceux qui vivaient de la chasse : prendre une vie aussi immense méritait le respect, sous peine de malheur.",
+    origin: "Du folklore de la région de Shimane, dans l'ouest du Japon. Elle a été rendue célèbre au XIXe siècle par des livres et des estampes de yōkai.",
+    tip: "Elle disparaît vite dans la nuit : 10 secondes par mot." },
+  { id: "sirene", name: "Sirène des abysses", from: "Légendes de marins", reg: "Monde entier", rar: "Rare", cond: "night", rules: ["trick"], mode: "e",
+    story: "Les marins de tous les pays racontent la même histoire : par une nuit calme, un chant d'une beauté impossible monte de la mer. Ceux qui l'entendent oublient tout, leur route, leur famille, leur propre nom. Ils dirigent le navire vers la voix ou se jettent à l'eau pour la rejoindre. Mais la chanteuse n'est pas la belle jeune femme qu'ils imaginent : c'est une créature des profondeurs, aux dents d'aiguille et aux yeux pâles, qui les attend dans le noir. Ulysse, pour l'entendre sans mourir, se fit attacher au mât de son navire, tandis que ses marins s'étaient bouché les oreilles avec de la cire.",
+    fact: "En 1493, Christophe Colomb nota dans son journal avoir vu trois sirènes près de Haïti, « pas aussi belles qu'on les peint » : c'étaient sans doute des lamantins.",
+    meaning: "La sirène incarne l'attirance du danger : ce qui est beau peut être mortel. Chez les Grecs, les sirènes étaient des femmes-oiseaux ; ce n'est qu'au Moyen Âge qu'elles reçoivent une queue de poisson. Elles rappellent de garder la tête froide face à ce qui séduit.",
+    origin: "De la mythologie grecque (l'Odyssée d'Homère, vers le VIIIe siècle avant J.-C.), puis des légendes de marins du monde entier.",
+    tip: "Elle ne se chasse qu'à l'ouïe, et la langue change à chaque mot : ne te laisse pas envoûter." },
+  { id: "graoully", name: "Graoully", from: "Metz, France", reg: "Europe", rar: "Légendaire", cond: "always", rules: ["colossus", "rush"], mode: "both",
+    story: "Le Graoully est le dragon de Metz. Il vivait avec une armée de serpents dans les ruines de l'amphithéâtre romain de la ville, et son haleine empoisonnait l'air : les habitants tombaient malades ou fuyaient la ville. Saint Clément, le premier évêque de Metz, décida de l'affronter. Il descendit seul dans l'amphithéâtre, fit le signe de croix et passa son étole, une longue écharpe de prêtre, autour du cou du dragon. La bête devint docile comme un chien. Clément la conduisit à travers la ville, devant le peuple stupéfait, jusqu'à la rivière Seille, et lui ordonna de disparaître à jamais.",
+    fact: "Un Graoully est suspendu dans la crypte de la cathédrale de Metz, et le dragon est devenu l'un des emblèmes de la ville.",
+    meaning: "Le Graoully représente le paganisme et les dangers du passé, chassés par le christianisme qui s'installe dans la ville. On le promenait autrefois dans les rues lors de processions. Il est devenu un symbole de fierté pour les Messins.",
+    origin: "Du folklore de Metz, en Lorraine. La légende est racontée au Moyen Âge à propos de saint Clément, évêque de la ville vers le IIIe siècle.",
+    tip: "Un colosse pressé : tue-le avant la fin du temps." },
+  { id: "melusine", name: "Mélusine", from: "Poitou, France", reg: "Europe", rar: "Rare", cond: "always", rules: ["trick"], mode: "both",
+    story: "Un soir, près d'une fontaine de la forêt, le chevalier Raymondin rencontra une jeune femme d'une grande beauté : Mélusine. Elle accepta de l'épouser à une condition : qu'il ne cherche jamais à la voir le samedi. Grâce à elle, Raymondin devint riche et puissant, et Mélusine fit construire en une nuit le château de Lusignan et bien d'autres forteresses. Mais un samedi, Raymondin, rongé par le doute, perça un trou dans la porte de sa chambre. Il la vit dans son bain : sa taille se terminait par une grande queue de serpent. Le secret était brisé. Mélusine se changea en dragon ailé, poussa un cri terrible et s'envola par la fenêtre pour ne jamais revenir.",
+    fact: "On disait qu'elle revenait crier autour du château de Lusignan chaque fois qu'un seigneur de la famille allait mourir. On dit encore « pousser des cris de Mélusine » pour des cris perçants.",
+    meaning: "Mélusine parle de confiance : la promesse brisée détruit le bonheur du couple. Elle montre aussi qu'une créature surnaturelle peut être bienfaisante, bâtisseuse et mère, tant qu'on respecte son secret. De grandes familles nobles se disaient ses descendantes.",
+    origin: "Du Poitou. Son histoire est écrite en 1393 par Jean d'Arras, à la demande du duc de Berry, puis reprise dans toute l'Europe.",
+    tip: "Elle change de forme et la langue change avec elle : reste attentif à chaque mot." },
+  { id: "ankou", name: "L'Ankou", from: "Bretagne, France", reg: "Europe", rar: "Nocturne", cond: "night", rules: ["chrono"], mode: "both",
+    story: "En Bretagne, l'Ankou est l'ouvrier de la mort. Ce n'est pas la mort elle-même : c'est son serviteur, chargé de ramasser les âmes. Chaque année, le dernier mort d'une paroisse devient l'Ankou de l'année suivante. On le décrit comme un homme très grand et très maigre, avec un grand chapeau qui cache son visage, ou comme un squelette. Il tient une faux dont la lame est montée à l'envers, tournée vers l'extérieur. La nuit, il parcourt les chemins sur une charrette grinçante, tirée par un cheval maigre. Celui qui entend le grincement de ses roues sait que quelqu'un va bientôt mourir.",
+    fact: "Dans l'ossuaire de La Roche-Maurice, dans le Finistère, une statue de l'Ankou porte cette inscription : « Je vous tue tous ».",
+    meaning: "L'Ankou ne punit personne : il rappelle simplement que tout le monde mourra un jour, riche ou pauvre. Ce rappel invitait à bien vivre et à se tenir prêt. Les Bretons le traitaient avec un mélange de crainte et de familiarité.",
+    origin: "Du folklore breton, très ancien. L'écrivain Anatole Le Braz a recueilli ses histoires en 1893 dans La Légende de la mort.",
+    tip: "Il n'attend pas : 10 secondes par mot." },
+  { id: "carcolh", name: "Lou Carcolh", from: "Landes, France", reg: "Europe", rar: "Rare", cond: "always", rules: ["hydra"], mode: "both",
+    story: "Sous la colline du village d'Hastingues, dans les Landes, s'étendent des grottes où vit Lou Carcolh. C'est un escargot géant, avec une immense coquille et un long corps visqueux de serpent. De sa tête partent de longs tentacules couverts de poils, si longs qu'ils peuvent atteindre les chemins à plusieurs kilomètres de son repaire. Il laisse derrière lui une trace de bave luisante. Ceux qui s'approchent trop sont attrapés par un tentacule, ramenés au fond de la grotte et engloutis.",
+    fact: "Son nom vient du gascon, la langue de la région, où « carcolh » ou « cagarol » veut dire escargot.",
+    meaning: "Lou Carcolh donnait une raison de ne pas s'aventurer dans les grottes et les souterrains, où l'on pouvait se perdre. C'est aussi un exemple de monstre très local, connu d'un seul village, comme il en existait des centaines dans les campagnes.",
+    origin: "Du folklore des Landes, en Gascogne, autour du village d'Hastingues.",
+    tip: "Ses tentacules se multiplient à chaque erreur : reste précis." },
+  { id: "coulobre", name: "Le Coulobre", from: "Vaucluse, France", reg: "Europe", rar: "Rare", cond: "day", rules: ["greedy"], mode: "both",
+    story: "Le Coulobre était un serpent ailé qui vivait dans le gouffre de la Fontaine-de-Vaucluse, d'où sort la source de la Sorgue. Il terrorisait la région : il dévorait les troupeaux, les voyageurs et même les enfants. Au VIe siècle, saint Véran, évêque de Cavaillon, vint l'affronter. Il fit le signe de croix, et le monstre, vaincu, s'envola au-dessus des collines. Une tradition raconte qu'il alla mourir dans les Alpes, près du village qui porte aujourd'hui le nom de Saint-Véran.",
+    fact: "La Fontaine-de-Vaucluse est la source la plus profonde de France : en 1985, un robot est descendu jusqu'à 308 mètres sans en toucher le fond.",
+    meaning: "Le Coulobre donne un visage au gouffre mystérieux de la source, dont on ne connaissait pas le fond. Comme le Graoully ou la Tarasque, il raconte comment les saints auraient chassé les dangers et les vieilles croyances de la Provence.",
+    origin: "Du folklore provençal, autour de la Fontaine-de-Vaucluse et de la légende de saint Véran, évêque de Cavaillon au VIe siècle.",
+    tip: "Vorace : chaque erreur lui rend de la vie." },
+  { id: "korrigan", name: "Korrigan", from: "Bretagne, France", reg: "Europe", rar: "Commun", cond: "night", rules: ["classic"], mode: "both",
+    story: "Les korrigans sont de petits êtres de Bretagne, pas plus hauts qu'un genou, ridés et malicieux. La nuit, ils dansent en rond autour des menhirs et des dolmens en chantant toujours la même chanson : « Lundi, mardi, mercredi ». Un soir, un pauvre bossu se joignit à leur ronde et ajouta poliment : « Jeudi, vendredi ». Ravis, les korrigans lui retirèrent sa bosse. Un voisin bossu et jaloux voulut en faire autant : il se jeta dans la ronde en criant « Et samedi, et dimanche ! » sans respecter la chanson. Furieux, les korrigans lui collèrent la bosse du premier sur le dos : il repartit avec deux bosses.",
+    fact: "La même histoire du bossu existe en Irlande avec les fées, et au Japon avec des démons : c'est l'un des contes les plus répandus au monde.",
+    meaning: "Les korrigans récompensent la politesse et punissent l'envie et la grossièreté. Ils gardent aussi les mystérieux mégalithes de Bretagne, dont on ignorait qui les avait dressés.",
+    origin: "Du folklore breton, recueilli au XIXe siècle par les collecteurs de contes bretons.",
+    tip: "Un combat classique : reste poli avec les mots et tout ira bien." },
+  { id: "chevalmallet", name: "Cheval Mallet", from: "Vendée et Poitou, France", reg: "Europe", rar: "Commun", cond: "night", rules: ["chrono"], mode: "both",
+    story: "Le Cheval Mallet apparaît la nuit aux voyageurs fatigués, sur les chemins de Vendée et du Poitou. C'est un magnifique cheval, souvent blanc ou gris, déjà sellé et bridé, qui attend au bord de la route comme s'il était là pour eux. Celui qui cède à la tentation et monte sur son dos ne peut plus en descendre. Le cheval part alors au galop à travers la nuit, sans jamais s'arrêter, et son cavalier disparaît à jamais. Certains disent qu'il le jette dans un ravin ou dans un marais, d'autres qu'il l'emporte en enfer.",
+    fact: "Le Cheval Mallet a des cousins dans toute l'Europe : en Écosse, le kelpie se présente lui aussi comme un beau cheval qui emporte ceux qui le montent.",
+    meaning: "Le Cheval Mallet met en garde contre la facilité : ce qui est offert trop simplement cache souvent un piège. Il conseillait aussi de rentrer chez soi avant la nuit plutôt que de traîner sur les routes.",
+    origin: "Du folklore de l'ouest de la France, surtout de Vendée, du Poitou et des Charentes.",
+    tip: "Il galope sans s'arrêter : 10 secondes par mot." },
+  { id: "bugulnoz", name: "Bugul Noz", from: "Bretagne, France", reg: "Europe", rar: "Nocturne", cond: "night", rules: ["strict"], mode: "e",
+    story: "Quand la nuit tombe sur la Bretagne, le Bugul Noz sort des bois. C'est un géant d'ombre, enveloppé d'un grand manteau et coiffé d'un chapeau à large bord, dont on ne voit jamais le visage. Il pousse un long cri qui résonne dans la campagne. Ce cri est un avertissement : il est temps de rentrer. Ceux qui restent dehors après son passage risquent de le croiser, et personne ne sait vraiment ce qu'il fait d'eux. On dit qu'il garde la nuit et les âmes qui y errent, comme un berger garde son troupeau.",
+    fact: "Son nom est souvent traduit par « berger de la nuit » : il rassemble ceux qui traînent dehors comme un berger ses moutons.",
+    meaning: "Le Bugul Noz n'est pas forcément méchant : il veille à ce que chacun soit chez soi la nuit, quand les chemins devenaient dangereux. C'était une façon de faire rentrer les enfants et les retardataires avant le noir.",
+    origin: "Du folklore breton, raconté dans les veillées des campagnes.",
+    tip: "Il ne se chasse qu'à l'ouïe et ne tolère aucune faute : écoute bien son cri." },
+  { id: "dahu", name: "Dahu", from: "Alpes et Jura, France", reg: "Europe", rar: "Commun", cond: "day", rules: ["classic"], mode: "both",
+    story: "Le dahu est un animal des montagnes, proche du chamois, qui a une particularité étonnante : ses pattes sont plus courtes d'un côté que de l'autre. Il peut ainsi marcher très droit sur les pentes raides, mais seulement dans un sens. Pour l'attraper, il faut se placer au-dessus de lui et siffler : le dahu se retourne pour voir d'où vient le bruit, perd l'équilibre à cause de ses pattes mal ajustées et roule jusqu'en bas, où un complice l'attend avec un sac. On envoyait ainsi des débutants passer la nuit dans le froid, un sac ouvert à la main, à attendre un dahu qui ne viendrait jamais.",
+    fact: "La chasse au dahu est une farce traditionnelle : on fait croire à un naïf que l'animal existe, puis on le laisse seul à attendre. Les « dahutiers » s'en amusaient dans toutes les montagnes de France et de Suisse.",
+    meaning: "Le dahu n'a jamais existé, et c'est tout l'intérêt : c'est un rite pour accueillir les nouveaux venus et se moquer gentiment de leur crédulité. Il rappelle de garder un esprit critique.",
+    origin: "Du folklore des Alpes, du Jura et des Vosges, où la farce est racontée depuis au moins le XIXe siècle.",
+    tip: "Un combat classique : ne te laisse pas prendre à la farce." },
+  { id: "dragonrouge", name: "Le Dragon rouge", from: "Pays de Galles", reg: "Europe", rar: "Légendaire", cond: "always", rules: ["colossus", "regen"], mode: "both",
+    story: "Le roi Vortigern voulait bâtir une forteresse sur la colline de Dinas Emrys, au pays de Galles. Mais chaque nuit, les murs construits dans la journée s'effondraient. Ses conseillers lui dirent de sacrifier un enfant sans père et de répandre son sang sur les fondations. On trouva le jeune Merlin. L'enfant se moqua des conseillers et révéla la vérité : sous la colline se cachait un lac, et dans ce lac dormaient deux dragons, un rouge et un blanc. On creusa, et les deux dragons s'éveillèrent pour se livrer un combat furieux. Le blanc eut d'abord le dessus, puis le rouge le chassa. Merlin expliqua : le dragon rouge, c'est le peuple breton, et le blanc, les envahisseurs saxons. Les Bretons finiraient par triompher.",
+    fact: "Le Dragon rouge, Y Ddraig Goch, est sur le drapeau officiel du pays de Galles depuis 1959.",
+    meaning: "Le Dragon rouge est le symbole d'un peuple qui résiste aux envahisseurs. Sa victoire annonçait aux Bretons, chassés de leurs terres par les Saxons, qu'ils retrouveraient un jour leur grandeur, avec le roi Arthur. Il est resté l'emblème de la fierté galloise.",
+    origin: "De l'Histoire des Bretons, un texte gallois écrit vers 830, puis de l'Histoire des rois de Bretagne de Geoffroy de Monmouth, vers 1136, qui fait de l'enfant le célèbre Merlin.",
+    tip: "Un colosse qui se régénère : frappe sans relâche." },
+  { id: "dragonblanc", name: "Le Dragon blanc", from: "Grande-Bretagne", reg: "Europe", rar: "Rare", cond: "night", rules: ["colossus"], mode: "both",
+    story: "Le Dragon blanc est l'éternel rival du Dragon rouge. Une vieille légende galloise raconte qu'au temps du roi Lludd, chaque nuit de mai, un cri terrible traversait l'île de Bretagne : il rendait les terres stériles et glaçait le cœur des gens. C'était le combat du dragon des Bretons contre un dragon étranger. Sur les conseils de son frère, Lludd fit creuser un trou au centre exact de l'île, le remplit d'hydromel et le couvrit d'un drap de soie. Les deux dragons s'y battirent jusqu'à tomber, épuisés, dans la fosse, burent l'hydromel et s'endormirent. Lludd les enferma dans un coffre de pierre sous la colline de Dinas Emrys, où ils dormirent jusqu'au temps de Merlin.",
+    fact: "Sur la colline de Dinas Emrys, des archéologues ont réellement trouvé dans les années 1950 un bassin et les restes d'une forteresse du Ve siècle, l'époque de Vortigern.",
+    meaning: "Le Dragon blanc représente les Saxons, les envahisseurs venus de Germanie qui ont pris une grande partie de l'île aux Bretons. Il est le visage de la menace venue d'ailleurs, que les Gallois espéraient voir repoussée un jour.",
+    origin: "Du conte gallois de Lludd et Llefelys, écrit au Moyen Âge, et de l'Histoire des Bretons, vers 830.",
+    tip: "Un colosse glacé : 20 mots et 5 vies, garde ton sang-froid." },
+  { id: "glatissante", name: "La Bête glatissante", from: "Légende arthurienne", reg: "Europe", rar: "Rare", cond: "always", rules: ["rush"], mode: "e",
+    story: "La Bête glatissante est la créature la plus étrange de la légende du roi Arthur : une tête et un cou de serpent, un corps de léopard, l'arrière d'un lion et des pattes de cerf. De son ventre sort un bruit incroyable, comme si trente couples de chiens de chasse y aboyaient en même temps. Un jour, le jeune Arthur, épuisé, la vit venir boire à une source. Le roi Pellinore arriva juste après : il la poursuivait depuis des années, et c'était sa quête. Après lui, le chevalier Palamède reprit la chasse, sans jamais l'attraper. Personne ne l'a jamais vraiment capturée.",
+    fact: "« Glatir » est un vieux mot français qui veut dire aboyer, japper : la Bête glatissante, c'est la bête qui aboie.",
+    meaning: "La Bête glatissante est le symbole de la quête impossible, celle qu'on poursuit toute sa vie sans jamais l'atteindre. Elle montre aussi que dans les romans de chevalerie, l'aventure compte souvent plus que le but.",
+    origin: "Des romans de la Table ronde écrits en France au XIIIe siècle, puis de La Mort d'Arthur de Thomas Malory, en Angleterre, en 1485.",
+    tip: "Elle ne se chasse qu'à l'ouïe, et elle file : tue-la avant la fin du temps." },
+  { id: "chevaliervert", name: "Le Chevalier vert", from: "Angleterre", reg: "Europe", rar: "Rare", cond: "always", rules: ["regen"], mode: "both",
+    story: "Un jour de Noël, à la cour du roi Arthur, un géant entra à cheval dans la grande salle de Camelot. Il était vert de la tête aux pieds, sa peau, ses cheveux, ses vêtements et même son cheval. Il proposa un jeu : n'importe quel chevalier pouvait lui donner un coup de hache, à condition d'en recevoir un à son tour dans un an et un jour. Le jeune Gauvain accepta et lui trancha la tête d'un seul coup. Mais le Chevalier vert ramassa sa tête, qui se mit à parler, et donna rendez-vous à Gauvain. Un an plus tard, Gauvain tint parole et tendit le cou. Le chevalier leva sa hache trois fois et ne lui fit qu'une petite entaille, pour punir une seule faiblesse : Gauvain avait gardé en secret une ceinture qui devait le protéger.",
+    fact: "Le poème n'est connu que par un seul manuscrit, qui a échappé de justesse à l'incendie d'une grande bibliothèque de Londres en 1731.",
+    meaning: "Le Chevalier vert met à l'épreuve l'honneur : tenir sa parole, même quand elle peut coûter la vie. Sa couleur verte, celle de la nature qui renaît chaque printemps, explique peut-être qu'il survive à sa propre décapitation.",
+    origin: "Du poème anglais Sire Gauvain et le Chevalier vert, écrit à la fin du XIVe siècle par un auteur inconnu.",
+    tip: "Il se régénère s'il reste trop longtemps sans être touché : garde la cadence." },
+  { id: "cathpalug", name: "Cath Palug", from: "Pays de Galles", reg: "Europe", rar: "Rare", cond: "night", rules: ["strict"], mode: "both",
+    story: "Cath Palug est un chat monstrueux, grand comme un cheval. Une légende galloise raconte qu'une truie magique, Henwen, mit bas un petit chaton sur la côte. Le porcher qui la surveillait jeta le chaton à la mer, mais il survécut et fut recueilli sur l'île d'Anglesey. En grandissant, il devint une bête féroce qui dévora, dit-on, cent quatre-vingts guerriers. Le chevalier Keu, compagnon d'Arthur, partit le combattre. Dans les récits français, c'est Arthur lui-même qui affronte un chat géant au bord d'un lac des Alpes, dans un combat si dur qu'il manque d'y laisser la vie.",
+    fact: "En Savoie, le mont du Chat, qui domine le lac du Bourget, devrait son nom à ce chat monstrueux qu'Arthur y aurait combattu.",
+    meaning: "Cath Palug montre qu'un petit danger négligé peut devenir un fléau : le chaton jeté à la mer revient sous forme de monstre. Il fait partie des grandes épreuves qui prouvent la valeur d'Arthur et de ses chevaliers.",
+    origin: "Des Triades galloises et d'un ancien poème gallois, puis des romans arthuriens français du XIIIe siècle.",
+    tip: "Implacable : un chat ne pardonne pas la moindre faute de frappe." },
+  { id: "twrch", name: "Twrch Trwyth", from: "Pays de Galles", reg: "Europe", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Twrch Trwyth était un roi, changé en sanglier géant pour punir ses fautes. Entre ses oreilles, il porte trois trésors : un peigne, des ciseaux et un rasoir. Or le jeune Culhwch voulait épouser Olwen, la fille du terrible géant Ysbaddaden, et le géant exigeait ces trois objets pour se coiffer avant le mariage. Arthur et ses chevaliers lancèrent donc la plus grande chasse de tous les temps. Ils poursuivirent le sanglier depuis l'Irlande à travers tout le pays de Galles. Ils lui arrachèrent les ciseaux et le rasoir dans la rivière Severn, puis le peigne en Cornouailles. Le sanglier plongea alors dans la mer et disparut.",
+    fact: "De nombreux lieux du pays de Galles portent encore des noms liés à cette chasse, comme si l'on suivait le chemin du sanglier sur la carte.",
+    meaning: "Twrch Trwyth est l'une des épreuves impossibles imposées par le géant pour empêcher le mariage. Sa chasse montre la force et la solidarité de la troupe d'Arthur, capable de traverser un pays entier pour aider un seul des siens.",
+    origin: "Du conte gallois Culhwch et Olwen, l'un des plus anciens récits sur Arthur, écrit vers l'an 1100.",
+    tip: "Un colosse royal : 20 mots et 5 vies, il faudra le poursuivre longtemps." },
+  { id: "geantmsm", name: "Le Géant du Mont-Saint-Michel", from: "Normandie, France", reg: "Europe", rar: "Rare", cond: "always", rules: ["greedy"], mode: "both",
+    story: "Au temps du roi Arthur, un géant venu d'Espagne s'installa sur le Mont-Saint-Michel. Il dévorait les troupeaux et les habitants de la côte, et il enleva Hélène, la nièce du duc de Bretagne. Arthur, qui passait par là avec son armée, décida de régler l'affaire lui-même. La nuit tombée, il partit en secret avec deux de ses chevaliers, Keu et Bédivère. Sur le mont, il trouva une vieille nourrice en pleurs : Hélène était déjà morte. Arthur affronta seul le géant, qui maniait une énorme massue, et finit par le tuer d'un coup d'épée.",
+    fact: "L'îlot voisin de Tombelaine devrait son nom à cette histoire : ce serait la « tombe d'Hélène ».",
+    meaning: "Ce combat montre Arthur comme un roi qui protège lui-même son peuple, prêt à risquer sa vie pour lui. Le géant représente la force brute et cruelle que seul un vrai héros peut abattre.",
+    origin: "De l'Histoire des rois de Bretagne de Geoffroy de Monmouth, écrite vers 1136.",
+    tip: "Vorace : chaque erreur lui rend de la vie. Ne le nourris pas." },
+  { id: "afanc", name: "Afanc", from: "Pays de Galles", reg: "Europe", rar: "Commun", cond: "always", rules: ["hydra"], mode: "both",
+    story: "L'afanc est un monstre des lacs du pays de Galles, une sorte de crocodile ou de castor géant. Quand il s'agitait, les lacs débordaient et inondaient les vallées, noyant les gens et les troupeaux. Pour s'en débarrasser, les villageois l'attirèrent hors de l'eau, puis l'enchaînèrent et le firent tirer par deux bœufs énormes jusqu'à un lac lointain dans les montagnes, d'où il ne pouvait plus nuire. L'effort fut si grand que l'un des bœufs, dit-on, en perdit un œil. Dans un autre récit, c'est le chevalier Perceval qui tue un afanc, grâce à une pierre qui le rend invisible.",
+    fact: "En gallois moderne, le mot « afanc » veut dire tout simplement castor.",
+    meaning: "L'afanc explique les crues brutales des lacs et des rivières de montagne. Le récit des bœufs qui le traînent ailleurs raconte comment les hommes ont dompté la nature par l'effort collectif.",
+    origin: "Du folklore gallois, et du récit arthurien de Peredur (Perceval), écrit au Moyen Âge.",
+    tip: "Chaque erreur ajoute un mot : sois précis." },
+  { id: "cerfblanc", name: "Le Cerf blanc", from: "Légende arthurienne", reg: "Europe", rar: "Commun", cond: "day", rules: ["chrono"], mode: "both",
+    story: "Le Cerf blanc apparaît souvent au début des aventures de la Table ronde. Le jour du mariage d'Arthur, un cerf blanc entra en courant dans la grande salle, poursuivi par une meute de chiens, et sa venue lança trois chevaliers dans une suite de quêtes. Une autre fois, la cour décida de chasser le cerf blanc : celui qui l'abattrait aurait le droit d'embrasser la plus belle demoiselle de la cour. Il est impossible à rattraper pour la plupart des chevaliers, et il guide ceux qui le suivent vers des forêts enchantées et des épreuves inattendues.",
+    fact: "En Angleterre, beaucoup de pubs s'appellent « The White Hart », le Cerf blanc, parce que c'était l'emblème du roi Richard II à la fin du XIVe siècle.",
+    meaning: "Le Cerf blanc est un messager de l'autre monde : il annonce que l'aventure commence. Sa blancheur, rare dans la nature, en fait un être pur et magique, qu'on suit plutôt qu'on ne le tue.",
+    origin: "Des romans de Chrétien de Troyes, comme Érec et Énide, vers 1170, puis de La Mort d'Arthur de Thomas Malory, en 1485.",
+    tip: "Il file entre les arbres : 10 secondes par mot." },
+  { id: "gwiber", name: "Gwiber", from: "Pays de Galles", reg: "Europe", rar: "Commun", cond: "always", rules: ["classic"], mode: "both",
+    story: "La gwiber est une vipère ailée qui vit dans les montagnes du pays de Galles. On raconte qu'un serpent qui boit du lait de femme ou mange du pain consacré finit par se changer en gwiber. Dans le village de Penmachno, une gwiber dévorait le bétail. Un jeune homme voulut la tuer, mais un devin lui prédit qu'il mourrait de trois façons : mordu par la vipère, le cou brisé et noyé. Tout le monde se moqua d'une prophétie aussi absurde. Pourtant, en affrontant le monstre, il fut mordu, tomba de la falaise en se brisant le cou et roula dans la rivière, où il se noya. La prophétie s'était accomplie.",
+    fact: "En gallois, « gwiber » veut tout simplement dire vipère.",
+    meaning: "L'histoire de Penmachno montre qu'on n'échappe pas au destin, même quand il paraît impossible. La gwiber représente aussi les vipères bien réelles des collines galloises, dont la morsure pouvait être mortelle.",
+    origin: "Du folklore gallois, raconté dans plusieurs villages du nord du pays de Galles.",
+    tip: "Un combat classique : méfie-toi, elle mord vite." },
+  { id: "zmei", name: "Zmeï Gorynytch", from: "Russie", reg: "Europe", rar: "Légendaire", cond: "always", rules: ["colossus", "regen"], mode: "both",
+    story: "Zmeï Gorynytch est le grand dragon des légendes russes, avec trois têtes qui crachent le feu et des griffes de fer. Il vit dans les montagnes, au fond de grottes où il garde ses prisonniers. Il enleva un jour Zabava, la nièce du prince Vladimir de Kiev. Le héros Dobrynia Nikititch partit la délivrer. Il affronta le dragon pendant trois jours et trois nuits, jusqu'à ce que la terre elle-même refuse de boire le sang du monstre. Dobrynia libéra Zabava et tous les prisonniers que le dragon gardait dans ses grottes.",
+    fact: "Son nom vient de « gora », la montagne : Gorynytch veut dire à peu près « celui des montagnes ».",
+    meaning: "Zmeï Gorynytch représente les ennemis qui menaçaient la Russie ancienne, les peuples des steppes qui lançaient des raids et enlevaient des prisonniers. Le héros qui le terrasse protège la terre russe et son peuple.",
+    origin: "Des bylines, de longs chants épiques russes transmis oralement pendant des siècles et recueillis à partir du XVIIIe siècle.",
+    tip: "Trois têtes et une santé de fer : il se régénère, ne lui laisse aucun répit." },
+  { id: "kochtchei", name: "Kochtcheï l'Immortel", from: "Russie", reg: "Europe", rar: "Rare", cond: "night", rules: ["regen"], mode: "both",
+    story: "Kochtcheï est un sorcier maléfique, un vieillard squelettique qui enlève les princesses. Personne ne peut le tuer, car il a caché sa mort loin de son corps. Elle se trouve au bout d'une aiguille, l'aiguille est dans un œuf, l'œuf dans un canard, le canard dans un lièvre, le lièvre dans un coffre de fer, et le coffre est enterré sous un vieux chêne, sur une île perdue au milieu de la mer. Le prince Ivan, qui voulait délivrer sa bien-aimée, découvrit ce secret. Aidé par les animaux qu'il avait épargnés en chemin, il retrouva l'œuf, le brisa et cassa l'aiguille : Kochtcheï tomba mort.",
+    fact: "En russe, on appelle encore « Kochtcheï » une personne très maigre, ou un vieil avare qui garde jalousement son trésor.",
+    meaning: "Kochtcheï incarne une peur ancienne : celle d'un mal qui semble invincible. Le conte apprend qu'il y a toujours un point faible, même chez le plus puissant, et que la gentillesse envers les plus petits finit par payer.",
+    origin: "Des contes russes, recueillis au XIXe siècle par Alexandre Afanassiev. Il est aussi le grand méchant du ballet L'Oiseau de feu de Stravinsky, en 1910.",
+    tip: "Il se régénère s'il n'est pas touché : enchaîne les bonnes réponses." },
+  { id: "oiseaufeu", name: "L'Oiseau de feu", from: "Russie", reg: "Europe", rar: "Rare", cond: "day", rules: ["rush"], mode: "both",
+    story: "Chaque nuit, quelqu'un volait les pommes d'or du jardin du tsar. Ses trois fils montèrent la garde. Les deux aînés s'endormirent, mais le plus jeune, Ivan, resta éveillé. Vers minuit, le jardin s'illumina comme en plein jour : l'Oiseau de feu se posait sur le pommier. Ses plumes brillaient d'or et de flammes, et ses yeux scintillaient comme du cristal. Ivan bondit, mais ne put arracher qu'une seule plume, qui éclairait toute une pièce dans le noir. Le tsar voulut alors l'oiseau tout entier, et Ivan partit pour un long voyage, aidé par un loup gris magique.",
+    fact: "Le ballet L'Oiseau de feu, créé à Paris en 1910 sur une musique d'Igor Stravinsky, a rendu la créature célèbre dans le monde entier.",
+    meaning: "L'Oiseau de feu est le trésor merveilleux qu'on poursuit au bout du monde : il est à la fois une bénédiction et une source d'ennuis pour celui qui le cherche. Il récompense le plus jeune et le plus patient des frères, pas le plus fort.",
+    origin: "Des contes populaires russes, recueillis au XIXe siècle, notamment par Alexandre Afanassiev.",
+    tip: "Il s'envole vite : attrape-le avant la fin du temps." },
+  { id: "sirine", name: "Sirine", from: "Russie", reg: "Europe", rar: "Rare", cond: "always", rules: ["strict"], mode: "e",
+    story: "Sirine est un oiseau merveilleux avec la tête et le visage d'une femme couronnée. Elle vit dans l'Iriy, le paradis des légendes slaves, mais il lui arrive de descendre sur terre. Son chant est si beau que ceux qui l'entendent oublient tout : leur maison, leur faim, leur fatigue. Ils restent là à l'écouter jusqu'à en mourir. Elle a une sœur, Alkonost, l'oiseau de la joie, alors que Sirine est l'oiseau de la tristesse. Pour se protéger d'elle, on faisait sonner les cloches ou tirer le canon, afin de couvrir son chant.",
+    fact: "Le peintre Viktor Vasnetsov a représenté les deux sœurs en 1896 dans un célèbre tableau, Sirine et Alkonost, le chant de la joie et de la tristesse.",
+    meaning: "Sirine vient des sirènes grecques, arrivées en Russie par Byzance. Elle exprime le pouvoir de la musique, capable de faire oublier le monde, et la mélancolie, cette tristesse douce qui peut engloutir.",
+    origin: "Des légendes russes du Moyen Âge, inspirées des sirènes grecques. Elle apparaît souvent dans les manuscrits et sur les objets populaires russes.",
+    tip: "Elle ne se chasse qu'à l'ouïe et ne pardonne aucune faute : écoute sans te laisser bercer." },
+  { id: "likho", name: "Likho la Borgne", from: "Russie et Ukraine", reg: "Europe", rar: "Rare", cond: "always", rules: ["greedy"], mode: "both",
+    story: "Likho, c'est le malheur en personne : une ogresse maigre et géante qui n'a qu'un œil au milieu du front. Un forgeron, qui n'avait jamais connu le malheur, partit le chercher par curiosité avec un tailleur. Ils arrivèrent dans une cabane au fond des bois : c'était chez Likho. Elle dévora le tailleur. Le forgeron, rusé, lui proposa de soigner son œil, puis lui versa du plomb fondu dedans. Aveuglée, elle garda la porte, mais il s'échappa caché sous une toison de mouton, au milieu du troupeau. Elle lui lança alors une hache d'or. Il la toucha, et sa main resta collée : il dut se couper la main pour s'enfuir.",
+    fact: "Un proverbe russe dit : « Ne réveille pas Likho tant qu'il dort », c'est-à-dire ne va pas chercher les ennuis.",
+    meaning: "Likho rappelle qu'il ne faut pas tenter le malheur : celui qui va le chercher par curiosité le trouve toujours, et il en garde la marque. Son histoire ressemble beaucoup à celle d'Ulysse et du cyclope Polyphème.",
+    origin: "Des contes populaires russes et ukrainiens, recueillis au XIXe siècle.",
+    tip: "Vorace : chaque erreur lui rend de la vie. Ne réveille pas le malheur." },
+  { id: "kikimora", name: "Kikimora", from: "Russie", reg: "Europe", rar: "Nocturne", cond: "night", rules: ["chrono"], mode: "both",
+    story: "La kikimora est un petit esprit de la maison, une femme minuscule et maigre, à la tête pas plus grosse qu'un dé à coudre. Elle vit derrière le poêle ou dans le grenier, et ne se montre que la nuit. Si la maison est bien tenue, elle aide parfois aux travaux. Mais si la maîtresse de maison est négligente, la kikimora se venge : elle emmêle la laine, casse la vaisselle, fait du bruit toute la nuit et vient s'asseoir sur la poitrine des dormeurs pour leur donner des cauchemars. Elle passe ses nuits à filer au rouet, et quand on l'entend filer, c'est mauvais signe.",
+    fact: "Pour protéger le poulailler de la kikimora, les paysans y suspendaient une pierre percée d'un trou naturel, appelée « dieu des poules ».",
+    meaning: "La kikimora donnait une explication aux petits désordres de la maison et aux nuits agitées. Elle encourageait aussi à garder un foyer propre et en ordre.",
+    origin: "Du folklore russe et des peuples slaves de l'Est, connu depuis au moins le XVIIe siècle.",
+    tip: "Elle s'agite vite la nuit : 10 secondes par mot." },
+  { id: "vodianoi", name: "Vodianoï", from: "Russie et pays slaves", reg: "Europe", rar: "Commun", cond: "always", rules: ["hydra"], mode: "both",
+    story: "Le Vodianoï est le grand-père des eaux, le maître des rivières, des lacs et des étangs. C'est un vieil homme gros et visqueux, au visage de crapaud, avec une longue barbe verte où pendent des algues. Il aime chevaucher un énorme silure. Il entraîne au fond de l'eau ceux qui se baignent après le coucher du soleil, et les garde comme serviteurs dans son palais sous-marin. L'hiver, il dort sous la glace. Au printemps, il se réveille affamé et de mauvaise humeur, brise la glace et fait déborder les rivières.",
+    fact: "Les meuniers, dont les moulins dépendaient de la rivière, passaient pour avoir des accords secrets avec lui, et on leur offrait parfois des présents pour qu'il épargne leur roue.",
+    meaning: "Le Vodianoï est le danger des eaux, surtout la nuit : il servait à éloigner les enfants des rivières. Il montre aussi comment les paysans essayaient de négocier avec les forces de la nature dont ils dépendaient.",
+    origin: "Du folklore des Slaves, en Russie, en Ukraine, en Pologne et en Tchéquie, où il a de nombreux cousins.",
+    tip: "Chaque erreur ajoute un mot : ne te laisse pas entraîner au fond." },
+  { id: "psoglav", name: "Psoglav", from: "Serbie et Bosnie", reg: "Europe", rar: "Commun", cond: "night", rules: ["classic"], mode: "both",
+    story: "Le Psoglav est un monstre des montagnes des Balkans. Il a un corps d'homme couvert de poils, des pattes de cheval et une tête de chien, avec un seul œil au milieu du front et des dents de fer. Il vit dans des grottes sombres, remplies de pierres précieuses et d'or. La nuit, il sort en meute et rôde autour des villages et des cimetières. Les bergers qui gardent leurs troupeaux en montagne entendent parfois ses grognements dans le noir, et rentrent les bêtes au plus vite.",
+    fact: "Son nom est formé de deux mots serbes : « pas », le chien, et « glava », la tête. Psoglav veut donc dire « tête de chien ».",
+    meaning: "Le Psoglav ressemble aux hommes à tête de chien que l'on croyait vivre aux confins du monde depuis l'Antiquité. Il donnait un visage aux dangers des montagnes et des grottes, et aux peurs liées aux morts.",
+    origin: "Du folklore serbe et bosniaque, dans les Balkans.",
+    tip: "Un combat classique : ne te laisse pas impressionner par ses grognements." },
+  { id: "tchort", name: "Tchort", from: "Russie et Ukraine", reg: "Europe", rar: "Commun", cond: "always", rules: ["trick"], mode: "both",
+    story: "Le tchort est le petit diable des contes slaves : couvert de poils noirs, avec des cornes, des sabots, un groin et une longue queue. Il adore jouer des tours, tenter les gens et passer des marchés malhonnêtes. Mais il se fait souvent avoir. Dans un conte, le valet Balda doit récupérer l'argent que les diables doivent à son maître. Il lance un défi au petit diable : une course contre son « petit frère », en réalité un lièvre, qui le bat aussitôt. Puis Balda le met au défi de porter un cheval sur son dos, et le porte lui-même… entre ses jambes. Le petit diable, humilié, finit par payer.",
+    fact: "Dans un conte de Nicolas Gogol, le forgeron Vakula attrape un diable et l'oblige à le porter dans les airs jusqu'à Saint-Pétersbourg, pour rapporter à sa bien-aimée les souliers de l'impératrice.",
+    meaning: "Le tchort fait peur, mais il est surtout ridicule : dans les contes, le paysan malin finit presque toujours par le duper. C'est une façon de se moquer du mal et de montrer que l'astuce bat la ruse.",
+    origin: "Du folklore slave. Le conte de Balda a été mis en vers par Alexandre Pouchkine en 1830, et Gogol a écrit La Nuit de Noël en 1832.",
+    tip: "Trompeur : la langue de réponse change à chaque mot. Ne te fais pas avoir." },
+  { id: "domovoi", name: "Domovoï", from: "Russie et pays slaves", reg: "Europe", rar: "Commun", cond: "always", rules: ["classic"], mode: "both",
+    story: "Chaque maison slave a son domovoï, un petit vieux tout couvert de poils, avec une grande barbe grise, qui vit derrière le poêle. C'est le gardien de la famille. S'il est content, il protège la maison, s'occupe des chevaux et prévient des malheurs. S'il est vexé, il cache les objets, fait claquer les portes et emmêle la crinière des chevaux. On lui laisse un peu de pain, de sel ou de lait le soir. Quand une famille déménage, elle doit l'inviter à la suivre, en emportant quelques braises du vieux poêle ou une vieille chaussure où il peut monter, sinon il reste seul et devient malheureux.",
+    fact: "En Russie, quand on emménage dans une nouvelle maison, la tradition veut qu'on laisse entrer le chat en premier.",
+    meaning: "Le domovoï est l'âme de la maison et le lien avec les ancêtres de la famille. Il montre combien le foyer était sacré : on prenait soin de lui comme d'un membre de la famille.",
+    origin: "Du folklore des Slaves de l'Est, en Russie, en Ukraine et en Biélorussie, où il est l'un des esprits les plus connus.",
+    tip: "Un combat classique : respecte-le et il te laissera passer." },
+  { id: "rokh", name: "Rokh", from: "Mille et Une Nuits", reg: "Afrique et Moyen-Orient", rar: "Légendaire", cond: "day", rules: ["colossus", "rush"], mode: "both",
+    story: "Le Rokh est un oiseau si gigantesque que ses ailes cachent le soleil et qu'il emporte des éléphants dans ses serres pour les dévorer. Lors de son deuxième voyage, Sinbad le marin fut abandonné sur une île déserte. Il y découvrit un énorme dôme blanc, lisse et sans porte : c'était un œuf de Rokh. Quand l'oiseau revint couver, Sinbad s'attacha à sa patte avec son turban. Le lendemain, le Rokh l'emporta par-dessus les mers et le déposa dans une vallée remplie de diamants. Lors d'un autre voyage, des marins cassèrent un œuf de Rokh pour manger le poussin : les parents les poursuivirent et écrasèrent leur navire sous d'énormes rochers.",
+    fact: "À Madagascar vivait un oiseau géant, l'oiseau-éléphant, haut de trois mètres, dont les œufs pouvaient contenir l'équivalent de 150 œufs de poule. Il a peut-être inspiré la légende.",
+    meaning: "Le Rokh représente les merveilles et les dangers des pays lointains que découvraient les marchands et les marins de l'océan Indien. Il montre aussi qu'on peut se servir de la force d'un géant, comme Sinbad accroché à sa patte, au lieu de la combattre.",
+    origin: "Des contes arabes et persans, surtout des voyages de Sinbad dans les Mille et Une Nuits. Le voyageur Marco Polo en parle aussi au XIIIe siècle.",
+    tip: "Un colosse pressé : abats-le avant la fin du temps." },
+  { id: "bahamut", name: "Bahamut", from: "Monde arabe", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Selon une vieille légende arabe, le monde repose sur un empilement de géants. La terre est portée par un ange, l'ange se tient sur un rocher de rubis, le rocher repose sur le dos d'un taureau immense aux milliers d'yeux, et ce taureau se tient sur Bahamut, un poisson si gigantesque qu'aucun regard ne peut l'embrasser. Sous Bahamut, il n'y a plus que l'eau, puis les ténèbres, et au-delà, plus rien que l'on connaisse. On raconte que lorsque Bahamut fut montré au prophète Issa, il fut si saisi par sa taille qu'il perdit connaissance pendant trois jours.",
+    fact: "Dans le jeu Donjons et Dragons, puis dans la série Final Fantasy, Bahamut est devenu un puissant dragon, très loin du poisson de la légende.",
+    meaning: "Bahamut répond à une grande question : sur quoi repose le monde ? Chaque réponse appelle la suivante, jusqu'au poisson et aux ténèbres. Il rappelle que l'univers est immense et que l'esprit humain ne peut pas tout concevoir.",
+    origin: "Des récits cosmologiques arabes du Moyen Âge, repris dans les Mille et Une Nuits et par l'écrivain Jorge Luis Borges dans son Livre des êtres imaginaires.",
+    tip: "Un colosse aux dimensions infinies : 20 mots et 5 vies." },
+  { id: "ifrit", name: "Ifrit", from: "Monde arabe", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "night", rules: ["regen"], mode: "both",
+    story: "Les ifrits sont les plus puissants et les plus redoutables des djinns, faits d'un feu sans fumée. Dans les Mille et Une Nuits, un pauvre pêcheur remonte dans son filet un vase de cuivre scellé du sceau du roi Salomon. Il l'ouvre : une fumée immense en sort et devient un ifrit gigantesque. Enfermé depuis des siècles, l'ifrit avait juré de tuer celui qui le libérerait. Le pêcheur, terrifié, a une idée : il prétend ne pas croire qu'un être aussi grand ait pu tenir dans un si petit vase. Vexé, l'ifrit redevient fumée et rentre dans le vase pour le prouver. Le pêcheur referme aussitôt le couvercle.",
+    fact: "Le Coran mentionne un ifrit qui propose au roi Salomon d'aller chercher le trône de la reine de Saba avant même qu'il ait eu le temps de se lever.",
+    meaning: "L'ifrit est une puissance immense mais orgueilleuse, et c'est son orgueil qui le perd. Le conte du pêcheur montre que l'intelligence et le sang-froid peuvent vaincre la force la plus terrible.",
+    origin: "Des croyances du monde arabe, citées dans le Coran, et des contes des Mille et Une Nuits, rassemblés entre le IXe et le XIVe siècle.",
+    tip: "Il se régénère s'il n'est pas touché : garde la cadence." },
+  { id: "divblanc", name: "Le Div blanc", from: "Perse (Iran)", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["greedy"], mode: "both",
+    story: "Le Div blanc est le roi des démons du Mazandéran, une région de montagnes et de forêts au nord de la Perse. Il est si grand que sa tête touche le plafond de sa caverne. Le roi Kay Kavous, trop orgueilleux, voulut conquérir son pays. Le Div blanc fit tomber sur son armée une pluie de pierres et une nuit magique qui rendit tous les soldats aveugles, puis les enferma. Le héros Rostam partit les délivrer. Après sept épreuves terribles, il trouva le Div blanc endormi dans sa caverne, le réveilla pour l'affronter loyalement, et le terrassa. Le sang du démon, versé dans les yeux du roi, lui rendit la vue.",
+    fact: "Dans les miniatures persanes, Rostam porte souvent un casque fait de la tête du Div blanc, comme un trophée.",
+    meaning: "Le Div blanc représente les forces sauvages et hostiles aux portes de la Perse, mais aussi l'orgueil du roi qui croit pouvoir tout conquérir. Rostam, le plus grand héros iranien, répare les erreurs de son souverain par son courage.",
+    origin: "Du Shâhnâmeh, le Livre des Rois, grande épopée de l'Iran écrite par le poète Ferdowsi vers l'an 1010.",
+    tip: "Vorace : chaque erreur lui rend de la vie." },
+  { id: "zahhak", name: "Zahhak", from: "Perse (Iran)", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "night", rules: ["hydra"], mode: "both",
+    story: "Zahhak était un prince ambitieux. Le démon Ahriman, déguisé en cuisinier, lui servit des plats merveilleux et ne demanda qu'une récompense : embrasser ses épaules. Aussitôt, deux serpents noirs jaillirent de ses épaules. On les coupait, ils repoussaient. Ahriman lui souffla que seule la vie de deux jeunes gens chaque jour pouvait les apaiser. Devenu roi, Zahhak fit régner la terreur pendant mille ans. Un jour, le forgeron Kaveh, qui avait déjà perdu dix-sept fils, se révolta : il accrocha son tablier de cuir au bout d'une lance pour en faire un drapeau, et le peuple le suivit. Le jeune Fereydoun vainquit Zahhak et l'enchaîna au fond d'une caverne du mont Damavand.",
+    fact: "Le tablier de Kaveh, devenu le Drapeau de Kaveh, fut pendant des siècles l'étendard sacré des rois de Perse, orné de pierres précieuses.",
+    meaning: "Zahhak est l'image du tyran, prêt à sacrifier son peuple pour ses propres intérêts. Sa chute, provoquée par un simple forgeron, montre que le peuple peut renverser l'oppression. Les Kurdes associent la fête du Nouvel An, Newroz, à la victoire de Kaveh.",
+    origin: "Du Shâhnâmeh, le Livre des Rois, écrit par Ferdowsi vers l'an 1010, et d'une figure plus ancienne encore, le dragon Azhi Dahaka de la religion zoroastrienne.",
+    tip: "Chaque erreur fait pousser un mot de plus, comme ses serpents." },
+  { id: "goule", name: "Goule", from: "Monde arabe", reg: "Afrique et Moyen-Orient", rar: "Nocturne", cond: "night", rules: ["strict"], mode: "both",
+    story: "La goule est un démon du désert qui peut changer de forme. Elle prend l'apparence d'une hyène, d'un chameau égaré ou d'une belle voyageuse, et attire ceux qui traversent le désert la nuit loin de leur caravane. Elle les égare dans les dunes, puis les dévore. On dit qu'elle rôde aussi dans les cimetières abandonnés. Pour la vaincre, il faut la frapper d'un seul coup : si on frappe une deuxième fois, elle revient à la vie. Dans les Mille et Une Nuits, un homme découvre que sa propre épouse, qui ne mange presque rien le jour, est une goule qui sort la nuit.",
+    fact: "L'étoile Algol, dans la constellation de Persée, vient de l'arabe « ra's al-ghoul », la tête de la goule : elle marque la tête de Méduse que tient le héros.",
+    meaning: "La goule incarne les dangers du désert, où l'on peut se perdre et mourir, et la peur de ce qui se cache sous une apparence trompeuse. Le mot anglais « ghoul » vient d'elle.",
+    origin: "Des croyances arabes d'avant l'islam, puis des contes des Mille et Une Nuits.",
+    tip: "Implacable : un seul coup juste, pas une faute de frappe." },
+  { id: "karkadann", name: "Karkadann", from: "Perse et Inde", reg: "Afrique et Moyen-Orient", rar: "Rare", cond: "always", rules: ["colossus"], mode: "both",
+    story: "Le karkadann est une licorne guerrière, massive et farouche, avec une seule corne noire et courbée. Il est si violent qu'il attaque même les éléphants et les soulève sur sa corne. Aucun animal n'ose approcher de son territoire. Pourtant, une seule créature peut l'apaiser : la tourterelle. Quand elle chante, le karkadann s'arrête, s'assoit et écoute, et il laisse l'oiseau se poser sur sa corne. Les chasseurs, dit-on, profitaient de ce moment de calme pour l'approcher.",
+    fact: "Au XIe siècle, le savant persan Al-Biruni décrivit le karkadann en se fondant sur le rhinocéros de l'Inde : la légende vient sans doute de cet animal bien réel.",
+    meaning: "Le karkadann montre que la plus grande force peut être désarmée par la douceur. On croyait aussi que sa corne protégeait des poisons, et elle était très recherchée pour fabriquer des manches de couteaux.",
+    origin: "Des récits persans, arabes et indiens du Moyen Âge, et des livres de merveilles comme ceux d'Al-Qazwini au XIIIe siècle.",
+    tip: "Un colosse : 20 mots et 5 vies, il faudra le calmer." },
+  { id: "shadhavar", name: "Shadhavar", from: "Perse", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "day", rules: ["chrono"], mode: "e",
+    story: "Le shadhavar ressemble à une gazelle, mais sur son front pousse une longue corne creuse, divisée en quarante-deux branches percées comme des flûtes. Quand le vent souffle à travers elle, la corne joue une musique si douce que les animaux accourent de partout pour l'écouter. Ils restent là, comme ensorcelés, et le shadhavar n'a plus qu'à choisir sa proie. Quand il meurt, sa corne est offerte aux rois : tenue d'un côté, elle joue un air joyeux, et de l'autre, une mélodie si triste qu'elle fait pleurer ceux qui l'entendent.",
+    fact: "Sa corne magique était, dit-on, un présent royal, offert aux souverains comme un instrument de musique sans pareil.",
+    meaning: "Le shadhavar montre le pouvoir de la musique, capable d'attirer et d'envoûter, pour le meilleur ou pour le pire. Il rappelle aussi qu'une chose belle peut cacher un piège.",
+    origin: "Des livres de merveilles persans et arabes du Moyen Âge, comme celui d'Al-Qazwini au XIIIe siècle.",
+    tip: "Il ne se chasse qu'à l'ouïe : écoute bien, mais ne te laisse pas envoûter." },
+  { id: "almiraj", name: "Al-Mi'raj", from: "Océan Indien", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "always", rules: ["chrono"], mode: "both",
+    story: "Sur une île lointaine de l'océan Indien vit l'al-mi'raj, un grand lièvre jaune doté d'une longue corne noire et torsadée au milieu du front. Il a l'air inoffensif, mais tous les animaux le fuient, car il est d'une férocité terrible et embroche tout ce qui l'approche. On raconte qu'Alexandre le Grand passa sur cette île et la délivra d'un dragon qui la terrorisait. Pour le remercier, les habitants lui offrirent un al-mi'raj, le plus précieux et le plus redoutable de leurs animaux.",
+    fact: "D'autres lièvres à cornes existent dans les légendes : le jackalope aux États-Unis ou le Wolpertinger en Allemagne. Ils viennent peut-être de vrais lapins atteints d'un virus qui fait pousser des excroissances en forme de cornes.",
+    meaning: "L'al-mi'raj montre qu'il ne faut pas juger sur les apparences : le plus petit animal peut être le plus dangereux. C'est aussi un trésor exotique, typique des merveilles que l'on prêtait aux îles lointaines.",
+    origin: "Des récits arabes et persans du Moyen Âge, notamment des livres de merveilles sur les îles de l'océan Indien.",
+    tip: "Petit mais rapide : 10 secondes par mot." },
+  { id: "houma", name: "Houma", from: "Perse", reg: "Afrique et Moyen-Orient", rar: "Commun", cond: "day", rules: ["classic"], mode: "both",
+    story: "Le Houma est l'oiseau des rois, un grand oiseau de feu qui vole sans jamais se poser sur le sol. On dit même qu'il n'a pas de pattes. Il passe toute sa vie dans les hauteurs du ciel, et c'est là qu'il meurt et renaît de ses cendres. Mais il a un pouvoir encore plus grand : si son ombre tombe sur quelqu'un, cette personne deviendra roi. Dans certains contes, quand une ville devait choisir un nouveau souverain, on lâchait un oiseau royal et l'on couronnait celui sur qui il se posait.",
+    fact: "Le Houma figure sur les armoiries de l'Ouzbékistan, et un oiseau Homa stylisé sert de logo à la compagnie aérienne Iran Air.",
+    meaning: "Le Houma est le symbole de la chance et du pouvoir qu'on ne peut pas prendre de force : il se reçoit du ciel. Il rappelait aux rois que leur couronne était un don, pas un dû.",
+    origin: "Des légendes de Perse et d'Asie centrale, chantées par les poètes persans du Moyen Âge.",
+    tip: "Un combat classique : reste dans son ombre, la chance te sourira." }
 ];
 // hidden chance of appearing, by rarity (relative weights)
 const RATE = { Commun: 5, Rare: 2.5, Nocturne: 4, Saisonnier: 5, Légendaire: 0.6 };
@@ -1392,6 +1815,7 @@ function beastCan(b) {
   if (!clockOk()) return false;
   const night = h >= 21 || h < 5, winter = m === 11 || m <= 1;
   if (b.cond === 'night') return night;
+  if (b.cond === 'day') return h >= 7 && h < 20;
   if (b.cond === 'fullmoon') return Math.abs(moonAge(Date.now()) - 14.77) <= 1.2;
   if (b.cond === 'winter') return winter;
   if (b.cond === 'winternight') return winter && night;
@@ -1851,15 +2275,15 @@ function renderAdd() {
   </section>
   <section><h2>Ajouter un mot</h2>
     <form id="af" autocomplete="off">
-      <div class="two"><div><label for="a-t">${esc(L.name)}</label><input id="a-t" lang="${esc(L.code)}" autocapitalize="off" spellcheck="false"></div>
-      <div><label for="a-fr">Français</label><input id="a-fr" autocapitalize="off" placeholder="ex. en fait / en réalité"></div></div>
+      <div class="two"><div><label for="a-t">${esc(L.name)}</label><input id="a-t" lang="${esc(L.code)}" autocapitalize="sentences" spellcheck="false"></div>
+      <div><label for="a-fr">Français</label><input id="a-fr" autocapitalize="sentences" placeholder="ex. En fait / En réalité"></div></div>
       <p class="hint">Plusieurs traductions possibles ? Sépare-les par « / ».</p>
       <div class="row"><button class="btn" type="submit">Ajouter</button></div>
     </form></section>
   ${renderGen()}
   <section><h2>Importer une liste</h2>
     <p class="note" style="margin-top:0">Colle la liste que je te donne à la fin d'un cours. Un mot par ligne : <b>${esc(lower(L.name))} = français</b>. Une ligne <b># Chantier</b> range les mots qui suivent dans ce thème.</p>
-    <form id="if"><textarea id="imp" rows="8" placeholder="to drive = conduire&#10;truck = camion">${esc(ui.importText)}</textarea>
+    <form id="if"><textarea id="imp" rows="8" placeholder="To drive = Conduire&#10;Truck = Camion">${esc(ui.importText)}</textarea>
     <div class="row"><button class="btn" type="submit">Importer</button>${L.code === 'en' && enCount < 5 ? `<button class="btn ghost" type="button" data-a="starter">Mots de mes premières leçons</button>` : ''}</div></form>
   </section>`;
 }
@@ -2318,7 +2742,7 @@ $('#main').addEventListener('click', e => {
     else { ui.backupText = txt; render(); }
   }
   if (a === 'restoretext') { const bk = readBackup($('#restore').value); if (!bk) { toast("Ce texte n'est pas une sauvegarde valide."); return; } ui.restore = bk; render(); }
-  if (a === 'restoreok') { applyBackup(ui.restore); ui.restore = null; toast('Sauvegarde restaurée'); render(); }
+  if (a === 'restoreok') { applyBackup(ui.restore); capExisting(); ui.restore = null; toast('Sauvegarde restaurée'); render(); }
   if (a === 'restorecancel') { ui.restore = null; render(); }
 });
 $('#main').addEventListener('input', e => {
