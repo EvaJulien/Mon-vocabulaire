@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.6.0';
+const APP_VERSION = '3.8.0';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -169,10 +169,14 @@ const norm = s => joinDigits(s).toLowerCase().replace(/[’‘`´]/g, "'").repla
 // every word and translation starts with a capital letter (scripts without capitals are left as they are)
 const cap = s => String(s).replace(/\p{L}/u, c => c.toLocaleUpperCase('fr'));
 const split = s => String(s).split(/[\/;]/).map(x => cap(x.trim())).filter(Boolean);
+// English: a lone article in front of a single word is useless ("A bat" -> "Bat"); kept in expressions where it matters ("A lot")
+const KEEP_ART = new Set(['lot', 'few', 'little', 'bit', 'couple', 'while', 'same', 'most', 'least', 'best', 'worst', 'rest', 'other', 'others', 'way']);
+const stripArt = s => { const m = String(s).match(/^(a|an|the)\s+([^\s(]+)(\s*\(.*\))?$/i); return m && !KEEP_ART.has(m[2].toLowerCase()) ? cap(m[2] + (m[3] || '')) : s; };
 // existing words written before the rule: fixed at start-up, only the words that change are saved
 function capExisting() {
   [...words.values()].forEach(w => {
-    const en = w.en.map(cap), fr = w.fr.map(cap);
+    const isEn = getLang(wLang(w)).code === 'en';
+    const en = w.en.map(x => isEn ? stripArt(cap(x)) : cap(x)), fr = w.fr.map(cap);
     if (en.some((x, i) => x !== w.en[i]) || fr.some((x, i) => x !== w.fr[i])) update(w, { en, fr });
   });
 }
@@ -190,7 +194,8 @@ const wLib = w => w.lib || 'default';
 const getLang = id => cfg.langs.find(l => l.id === id) || { id, name: id, code: '' };
 const getLib = id => cfg.libs.find(l => l.id === id) || { id, name: 'Sans thème', lang: '' };
 const lower = s => s.toLowerCase();
-const normT = (s, lang) => getLang(lang).code === 'en' ? norm(s).replace(/^to /, '') : norm(s);
+// English: 'to', 'a', 'an' and 'the' at the start never decide whether an answer is right
+const normT = (s, lang) => getLang(lang).code === 'en' ? norm(s).replace(/^(to|a|an|the) /, '') : norm(s);
 const scoreW = () => [...words.values()].reduce((s, w) => s + PTS[w.lvl], 0);
 const scoreE = () => [...words.values()].reduce((s, w) => s + PTS[w.e?.lvl || 0], 0);
 const score = () => scoreW() + scoreE();
@@ -348,7 +353,8 @@ function addWords(pairs, lang, lib) {
   const code = getLang(lang).code;
   const key = w => wLang(w) + '|' + normT(w.en[0], wLang(w));
   const byKey = new Map([...words.values()].map(w => [key(w), w]));
-  for (const [t, fr] of pairs) {
+  for (let [t, fr] of pairs) {
+    if (code === 'en') t = t.map(stripArt);
     const k = lang + '|' + normT(t[0], lang);
     const ex = byKey.get(k);
     if (ex) {
@@ -415,10 +421,15 @@ function addLanguage(name, code) {
 const TITLES = [[0, 'Débutant'], [50, 'Apprenti'], [150, 'Explorateur'], [400, 'Voyageur'], [1000, 'Polyglotte'], [2500, 'Maître des mots'], [5000, 'Légende'], [20000, 'Immortel', true]];
 const titleOf = sc => { let t = TITLES[0]; for (const x of TITLES) if (sc >= x[0]) t = x; return t[1]; };
 const nextTitle = sc => TITLES.find(x => x[0] > sc && !x[2]);
-const goalOf = () => cfg.stats.goal || 20;
+// daily challenge: 20 good answers make the day count, then higher tiers colour it darker
+const TIERS = [20, 40, 70, 100, 150];
+const goalOf = () => TIERS[0];
+const tierOfN = n => { let t = -1; TIERS.forEach((v, i) => { if (n >= v) t = i; }); return t; };
+const nextTier = n => TIERS.find(v => v > n) || null;
 const todayCount = () => (cfg.stats.days || {})[ymd(Date.now())] || 0;
 // goal of a given day (remembered for each day, so changing the goal does not rewrite the past)
-const dayGoal = k => k === ymd(Date.now()) ? goalOf() : ((cfg.stats.goals || {})[k] || goalOf());
+// before the tiers, a day counted with its own chosen goal (10 was enough); never more than 20 is required
+const dayGoal = k => k === ymd(Date.now()) ? goalOf() : Math.min(goalOf(), (cfg.stats.goals || {})[k] || goalOf());
 function streakNow() {
   const d = cfg.stats.days || {};
   let t = Date.now();
@@ -432,7 +443,7 @@ function addDay() {
   st.days = { ...(st.days || {}) };
   st.days[k] = (st.days[k] || 0) + 1;
   st.goals = { ...(st.goals || {}), [k]: goalOf() };
-  if (st.days[k] === goalOf()) ui.goalDone = true;
+  if (TIERS.includes(st.days[k])) ui.goalDone = TIERS.indexOf(st.days[k]) + 1;
   const keys = Object.keys(st.days);
   if (keys.length > 420) { const lim = Date.now() - 400 * DAY; keys.forEach(x => { const [y, m, dd] = x.split('-').map(Number); if (new Date(y, m - 1, dd).getTime() < lim) { delete st.days[x]; delete st.goals[x]; } }); }
   const sk = streakNow(); if (sk > (st.best || 0)) st.best = sk;
@@ -469,7 +480,7 @@ const SECRETS = [
   ['jour-an', 'Jour de l\'an', 'Réviser le 1er janvier.'],
   ['lutin', 'Lutin studieux', 'Réviser le 25 décembre.'],
   ['grand-ecart', 'Grand écart', 'Répondre dans 3 langues différentes le même jour.'],
-  ['feu-sacre', 'Feu sacré', 'Réussir un défi de 50 sept jours de suite.'],
+  ['feu-sacre', 'Feu sacré', 'Atteindre le palier 4 (100 bonnes réponses) sept jours de suite.'],
   ['collectionneur', 'Collectionneur', 'Obtenir le premier niveau de toutes les familles de succès.'],
   ['faucheuse', 'La Faucheuse', 'Réviser le soir d\'Halloween, le 31 octobre.'],
   ['coeur', 'Cœur d\'artichaut', 'Réviser le jour de la Saint-Valentin.'],
@@ -480,19 +491,19 @@ const SECRETS = [
   ['elephant', 'Mémoire d\'éléphant', 'Amener un mot jusqu\'à la case 3 mois sans jamais le rater.'],
   ['insomniaque', 'Insomniaque', 'Réviser entre minuit et 4 h trois nuits dans la même semaine.'],
   ['boulimique', 'Boulimique', 'Ajouter 100 mots dans la même journée.'],
-  ['perfectionniste', 'Perfectionniste', 'Réussir un défi de 50 sans aucune erreur dans la journée.'],
+  ['perfectionniste', 'Perfectionniste', 'Faire 50 bonnes réponses dans la journée sans aucune erreur.'],
   ['escargot', 'Escargot', 'Finir un sprint sans aucune bonne réponse.']
 ];
 const SEOLLAL = ['2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2032-02-11', '2033-01-31', '2034-02-19', '2035-02-08', '2036-01-28'];
-// calendar colours for the 10 / 20 / 30 / 50 goals, by theme (chosen in the settings)
+// calendar colours for the 5 tiers of the daily challenge, from light to dark, by theme (chosen in the settings)
 const CAL_THEMES = {
-  feu: ['Feu', ['#f2b33d', '#ec7a1c', '#d23a22', '#8e1b2e']],
-  foret: ['Forêt', ['#8fcf7a', '#3fa34d', '#1e6b3a', '#0f3b24']],
-  ocean: ['Océan', ['#5fd3c9', '#2a9fd6', '#1f5fae', '#16306e']],
-  crepuscule: ['Crépuscule', ['#f29ac1', '#c96bd1', '#8a4fc0', '#4d2a7c']],
-  classique: ['Classique', ['#3b82f6', '#16a34a', '#f59e0b', '#e11d48']]
+  feu: ['Feu', ['#f2b33d', '#ec7a1c', '#d23a22', '#8e1b2e', '#4a0d1a']],
+  foret: ['Forêt', ['#8fcf7a', '#3fa34d', '#1e6b3a', '#0f3b24', '#06200f']],
+  ocean: ['Océan', ['#5fd3c9', '#2a9fd6', '#1f5fae', '#16306e', '#0b1740']],
+  crepuscule: ['Crépuscule', ['#f29ac1', '#c96bd1', '#8a4fc0', '#4d2a7c', '#24123f']],
+  classique: ['Classique', ['#3b82f6', '#16a34a', '#f59e0b', '#e11d48', '#111827']]
 };
-const goalCol = v => (CAL_THEMES[cfg.calTheme] || CAL_THEMES.feu)[1][[10, 20, 30, 50].indexOf(v) < 0 ? 1 : [10, 20, 30, 50].indexOf(v)];
+const tierCol = t => (CAL_THEMES[cfg.calTheme] || CAL_THEMES.feu)[1][Math.max(0, Math.min(4, t))];
 const TIER_COL = ['#c4874f', '#9aa7b8', '#e8b923', '#5cc6cf', '#a77bf0', '#1b1b22'];
 const isKorean = id => { const l = id && id !== 'fr' && getLang(id); return !!l && (l.code === 'ko' || /cor/i.test(l.name)); };
 function achValues() {
@@ -568,8 +579,8 @@ function secretsAfterAnswer(ev) {
   const n = todayCount(), wrong = (st.wrongDays || {})[k] || 0;
   if (n >= 300) award('marathonien');
   if (n >= 20 && !wrong) award('sans-filet');
-  if (dayGoal(k) === 50 && n >= 50 && !wrong) award('perfectionniste');
-  if (dayGoal(k) === 50 && n >= 50) { let ok7 = true; for (let i = 0; i < 7; i++) { const d = ymd(Date.now() - i * DAY); if (dayGoal(d) !== 50 || ((st.days || {})[d] || 0) < 50) ok7 = false; } if (ok7) award('feu-sacre'); }
+  if (n >= 50 && !wrong) award('perfectionniste');
+  if (n >= TIERS[3]) { let ok7 = true; for (let i = 0; i < 7; i++) { const d = ymd(Date.now() - i * DAY); if (((st.days || {})[d] || 0) < TIERS[3]) ok7 = false; } if (ok7) award('feu-sacre'); }
   const w = ev.q && words.get(ev.q.id);
   if (w && w.lvl === TOP && !w.ko) award('elephant');
   const all = [...words.values()], first = Math.min(...all.map(x => x.added || Date.now()));
@@ -580,7 +591,7 @@ function celebrate() {
   const nb = checkBadges(), msg = [];
   let fx = false;
   if (ui.fxMastered) { ui.fxMastered = false; fx = true; }
-  if (ui.goalDone) { ui.goalDone = false; msg.push('Défi du jour réussi !'); }
+  if (ui.goalDone) { msg.push(ui.goalDone === 1 ? 'Défi du jour réussi !' : `Palier ${ui.goalDone} atteint !`); ui.goalDone = false; }
   if (nb.length) msg.push((nb.length > 1 ? 'Nouveaux succès : ' : 'Nouveau succès : ') + nb.map(([a, t]) => `${a.names[t - 1]} (${a.label})`).join(', '));
   if (ui.newSecrets?.length) { msg.push((ui.newSecrets.length > 1 ? 'Badges secrets : ' : 'Badge secret : ') + ui.newSecrets.map(id => secretOf(id)[1]).join(', ') + ' !'); ui.newSecrets = []; }
   if (msg.length) { saveCfg(); toast(msg.join(' · ')); fx = true; }
@@ -631,6 +642,29 @@ function earQs(w, S, idx) {
   return res;
 }
 const qsFor = (w, S, idx) => TR === 'e' ? earQs(w, S, idx) : questions(w, S, idx);
+// two words with the same translation and no hint (Card / Map = Carte): either answer is accepted
+const noHint = s => String(s).replace(/\([^)]*\)/g, ' ');
+const hasHint = list => list.some(x => /\(.+\)/.test(x));
+const frBase = f => frLoose(noHint(f));
+function sharedWith(w) {
+  const L = wLang(w), fk = new Set(w.fr.map(frBase)), ek = new Set(w.en.map(x => normT(noHint(x), L)));
+  const byFr = [], byEn = [];
+  for (const x of words.values()) {
+    if (x === w || wLang(x) !== L) continue;
+    if (x.fr.some(f => fk.has(frBase(f)))) byFr.push(x);
+    if (x.en.some(e => ek.has(normT(noHint(e), L)))) byEn.push(x);
+  }
+  return { byFr, byEn };
+}
+function withAlts(q, w) {
+  if (!q || !w || q.dict) return q;
+  const L = wLang(w), sh = sharedWith(w);
+  // asked in French, answered in the word's language
+  if (q.al === L && q.pl === 'fr' && sh.byFr.length && !hasHint(w.fr)) return { ...q, alts: uniq(sh.byFr.flatMap(x => x.en)) };
+  // asked in the word's language, answered in French
+  if (q.al === 'fr' && q.pl === L && sh.byEn.length && !hasHint(w.en)) return { ...q, alts: uniq(sh.byEn.flatMap(x => x.fr)) };
+  return q;
+}
 function askable() { const S = answerLangs(), idx = cpIndex(); return w => inScope(w) && qsFor(w, S, idx).length > 0; }
 const inFilter = w => askable()(w);
 function dueList() {
@@ -657,10 +691,11 @@ function pickExtra() {
   return pool[0]?.id;
 }
 function next() {
-  const s = session, ok = askable();
+  const s = session, ok = s.focus ? (S => { const idx = cpIndex(); return w => qsFor(w, S, idx).length > 0; })(answerLangs()) : askable();
   let id = null;
   if (!s.extra) {
     while (s.queue.length && !(words.has(s.queue[0]) && ok(words.get(s.queue[0])))) s.queue.shift();
+    if (s.focus && !s.queue.length) { s.cur = null; s.state = 'done'; return; }
     if (!s.queue.length) s.queue = dueList().filter(x => x !== s.cur?.id);
     const cw = s.cur && words.get(s.cur.id);
     if (!s.queue.length && cw && isDue(cw) && ok(cw)) s.queue = [cw.id];
@@ -669,7 +704,7 @@ function next() {
   if (!id) { s.cur = null; s.state = 'done'; return; }
   s.last = [id, ...s.last].slice(0, 3);
   const qs = qsFor(words.get(id), answerLangs(), cpIndex());
-  const q = qs[Math.floor(Math.random() * qs.length)];
+  const q = withAlts(qs[Math.floor(Math.random() * qs.length)], words.get(id));
   s.cur = { id, ...q, given: '', delta: 0, from: 0, to: 0 };
   ui.toCard = s.done > 0;
   s.state = 'ask';
@@ -677,7 +712,7 @@ function next() {
 const variants = t => { const v = String(t).replace(/\([^)]*\)/g, ' ').split(/[,\/;]/).map(x => x.trim()).filter(Boolean); return v.length ? v : [t]; };
 function check(given, q) {
   const parts = String(given).replace(/\([^)]*\)/g, ' ').split(/[,\/;]/).map(x => x.trim()).filter(Boolean);
-  const all = homo(q.answers.flatMap(variants), q.al);
+  const all = homo([...q.answers, ...(q.alts || [])].flatMap(variants), q.al);
   const known = q.al === 'fr' ? new Set([...words.values()].flatMap(w => w.fr.flatMap(variants)).map(frLoose)) : null;
   const one = g => all.some(t => q.al === 'fr' ? frClose(g, t, known) : normT(t, q.al) === normT(g, q.al));
   return one(given) || (parts.length > 1 && parts.every(one));
@@ -703,12 +738,33 @@ function submit(val) {
   if (!val.trim()) return;
   if (s.state === 'ask') {
     s.cur.given = val;
-    if (check(val, s.cur)) { s.cur.loose = s.cur.al === 'fr' && !s.cur.answers.flatMap(variants).some(t => norm(t) === norm(val)); grade(w, true); s.state = 'right'; }
-    else { grade(w, false); s.state = 'wrong'; }
+    if (check(val, s.cur)) { s.cur.altHit = !!s.cur.alts?.length && !check(val, { ...s.cur, alts: [] }); s.cur.loose = !s.cur.altHit && s.cur.al === 'fr' && !s.cur.answers.flatMap(variants).some(t => norm(t) === norm(val)); grade(w, true); s.state = 'right'; }
+    else { grade(w, false); s.state = 'wrong'; s.cur.conf = noteConfusion(val, s.cur, w); }
     secretsAfterAnswer({ ok: s.state === 'right', q: s.cur });
     render();
     celebrate();
   }
+}
+function copyPrompt(t) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Demande copiée : colle-la dans ton IA.'), () => toast('Copie impossible sur cet appareil.')); }
+// review only a chosen list of words (Points faibles), in Vue or Ouïe
+function startFocus(ids, tr) {
+  if (!ids.length) return;
+  ui.mode = 'rev'; go(tr === 'e' ? 'ear' : 'rev');
+  const q = [...ids]; for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  session = newSession(false); session.queue = q; session.focus = true; next(); render();
+}
+// a wrong answer that is the translation of another of your words: shown at once and kept for Points faibles
+function noteConfusion(val, q, w) {
+  const L = wLang(w);
+  let x = null;
+  if (q.al === 'fr') { const g = frLoose(noHint(val)); x = [...words.values()].find(o => o !== w && wLang(o) === L && o.fr.some(f => frBase(f) === g)); }
+  else { const g = normT(noHint(val), q.al); x = [...words.values()].find(o => o !== w && wLang(o) === q.al && o.en.some(e => normT(noHint(e), q.al) === g)); }
+  if (!x) return null;
+  const k = [w.id, x.id].sort().join('|'), c = (cfg.confus = cfg.confus || {});
+  c[k] = { a: w.id, b: x.id, n: (c[k]?.n || 0) + 1, t: Date.now() };
+  const keys = Object.keys(c); if (keys.length > 300) keys.sort((p, r) => c[p].t - c[r].t).slice(0, keys.length - 300).forEach(z => delete c[z]);
+  saveCfg();
+  return q.al === 'fr' ? { said: val, is: x.en.join(' / '), lang: L } : { said: val, is: x.fr.join(' / '), lang: 'fr' };
 }
 function touchDay() {
   const st = cfg.stats, today = ymd(Date.now());
@@ -726,16 +782,16 @@ function grade(w, good) {
     s.good++; s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo);
     addDay();
     if (s.combo > (cfg.stats.bestCombo || 0)) cfg.stats.bestCombo = s.combo;
-    if (s.extra && !isDue(w)) upd(w, { ok: (ST(w).ok || 0) + 1 });
+    if ((s.extra || s.focus) && !isDue(w)) upd(w, { ok: (ST(w).ok || 0) + 1 });
     else {
       to = s.missed.has(w.id) ? 1 : Math.min(from + 1, TOP);
       upd(w, { lvl: to, due: midnight(Date.now() + INTER[to] * DAY), ok: (ST(w).ok || 0) + 1 });
     }
   } else {
     s.combo = 0; s.missed.add(w.id); to = 0;
-    upd(w, { lvl: 0, due: Date.now(), ko: (ST(w).ko || 0) + 1 });
-    // a missed word comes back 8 to 12 words later (or at the end of the round)
-    if (!s.extra) s.queue.splice(Math.min(8 + Math.floor(Math.random() * 5), s.queue.length), 0, w.id);
+    upd(w, { lvl: 0, due: Date.now(), ko: (ST(w).ko || 0) + 1, lastKo: Date.now() });
+    // a missed word comes back 25 to 30 words later (or at the end of the round)
+    if (!s.extra) s.queue.splice(Math.min(25 + Math.floor(Math.random() * 6), s.queue.length), 0, w.id);
   }
   s.cur.from = from; s.cur.to = to; s.cur.delta = PTS[to] - PTS[from]; s.gained += s.cur.delta;
   popBox = to !== from ? to : -1;
@@ -757,7 +813,11 @@ function acceptMine() {
 }
 
 /* ---------- games: sprint, boss, duel ---------- */
-const MODES = [['rev', 'Révision'], ['sprint', 'Sprint 60 s'], ['duel', 'Duel']];
+// built-in English grammar cards and irregular verbs (other languages: created with an AI, stored in cfg.gram / cfg.verbs)
+const GRAM_EN = [{"id": "articles", "cat": "Les mots de base", "title": "A, an, the… ou rien", "rule": "« A » s'utilise devant un son de consonne, « an » devant un son de voyelle : c'est le son qui compte, pas la lettre (an hour, a university). « The » désigne une chose précise, déjà connue. Pour parler d'une chose en général, au pluriel ou indénombrable, on ne met rien.", "ex": [["I saw a cat.", "J'ai vu un chat."], ["An apple a day.", "Une pomme par jour."], ["The cat is on the roof.", "Le chat est sur le toit."], ["I love music.", "J'aime la musique."]], "trap": "En français, on met « le » ou « la » pour parler en général. Pas en anglais : « Life is beautiful », jamais « The life is beautiful »."}, {"id": "pluriel", "cat": "Les mots de base", "title": "Le pluriel des noms", "rule": "En général, on ajoute -s (cats). Après -s, -sh, -ch, -x ou -o, on ajoute -es (boxes, tomatoes). Un nom en consonne + y devient -ies (city, cities). Quelques noms sont irréguliers et doivent être appris par cœur.", "ex": [["one child, two children", "un enfant, deux enfants"], ["a man, three men", "un homme, trois hommes"], ["a foot, my feet", "un pied, mes pieds"], ["a mouse, two mice", "une souris, deux souris"]], "trap": "Certains mots n'ont pas de pluriel en anglais : information, advice, furniture, news. On dit « some information », jamais « informations »."}, {"id": "demonstratifs", "cat": "Les mots de base", "title": "This, that, these, those", "rule": "« This » (pluriel « these ») désigne ce qui est proche de moi. « That » (pluriel « those ») désigne ce qui est loin. Ils remplacent à la fois « ce, cette, ces » et « celui-ci, celui-là ».", "ex": [["This book is mine.", "Ce livre (ici) est à moi."], ["That car is fast.", "Cette voiture (là-bas) est rapide."], ["These shoes hurt.", "Ces chaussures (que je porte) me font mal."], ["Look at those birds!", "Regarde ces oiseaux (là-bas) !"]], "trap": "Au pluriel, « this » devient « these » et « that » devient « those » : on ne dit pas « this shoes »."}, {"id": "pronoms", "cat": "Les mots de base", "title": "Les pronoms : I, me, my, mine", "rule": "Chaque personne a quatre formes. Sujet : I, you, he, she, it, we, they. Complément : me, you, him, her, it, us, them. Possessif devant un nom : my, your, his, her, its, our, their. Possessif seul : mine, yours, his, hers, ours, theirs.", "ex": [["I see him.", "Je le vois."], ["She gave me her book.", "Elle m'a donné son livre."], ["This pen is mine.", "Ce stylo est à moi."], ["They love their dog.", "Ils aiment leur chien."]], "trap": "« His » et « her » dépendent du possesseur, pas de l'objet : « Paul et sa mère » se dit « Paul and his mother » ; « Marie et son père » se dit « Marie and her father »."}, {"id": "genitif", "cat": "Les mots de base", "title": "Le possessif avec 's", "rule": "Pour dire « le … de quelqu'un », on met le possesseur d'abord, suivi de 's, puis l'objet possédé. Au pluriel en -s, on ajoute seulement l'apostrophe.", "ex": [["Julien's car", "la voiture de Julien"], ["my brother's house", "la maison de mon frère"], ["the students' books", "les livres des élèves"], ["the children's toys", "les jouets des enfants"]], "trap": "L'ordre est inversé par rapport au français : on dit « Eva's phone », pas « the phone of Eva »."}, {"id": "quantite", "cat": "Les mots de base", "title": "Some, any, much, many, a lot of", "rule": "« Some » s'utilise dans les phrases affirmatives, « any » dans les questions et les négations. « Many » va avec ce qui se compte (many books), « much » avec ce qui ne se compte pas (much water). « A lot of » marche avec les deux.", "ex": [["I have some money.", "J'ai de l'argent."], ["I don't have any time.", "Je n'ai pas de temps."], ["How many friends?", "Combien d'amis ?"], ["A lot of people.", "Beaucoup de gens."]], "trap": "Dans une phrase affirmative, « much » sonne bizarre : on dit « I have a lot of work » plutôt que « I have much work »."}, {"id": "be-have", "cat": "Les verbes", "title": "To be et to have", "rule": "« To be » (être) : I am, you are, he / she / it is, we / you / they are. « To have » (avoir) : I have, you have, he / she / it has, we / you / they have. On les contracte souvent à l'oral : I'm, you're, he's, I've.", "ex": [["I'm tired.", "Je suis fatigué."], ["She has two brothers.", "Elle a deux frères."], ["We're 30 years old.", "Nous avons 30 ans."], ["I'm hungry.", "J'ai faim."]], "trap": "L'âge, la faim, la soif, le froid et la peur se disent avec « to be » : « I am 30 », « I'm cold », jamais « I have 30 years »."}, {"id": "present-simple", "cat": "Les verbes", "title": "Le présent simple", "rule": "Il sert pour les habitudes, les vérités générales et ce qui se répète. On utilise la base du verbe, et on ajoute -s à la troisième personne du singulier (he, she, it).", "ex": [["I work in Marseille.", "Je travaille à Marseille."], ["She plays the guitar.", "Elle joue de la guitare."], ["Water boils at 100 degrees.", "L'eau bout à 100 degrés."], ["He goes to work by car.", "Il va au travail en voiture."]], "trap": "Le -s de la troisième personne est l'oubli le plus fréquent : « he works », jamais « he work »."}, {"id": "present-ing", "cat": "Les verbes", "title": "Le présent en -ing", "rule": "Il sert pour ce qui se passe en ce moment même, ou pour une situation temporaire. Il se forme avec « to be » + le verbe en -ing.", "ex": [["I'm working right now.", "Je suis en train de travailler."], ["She's reading a book.", "Elle lit un livre (en ce moment)."], ["It's raining.", "Il pleut."], ["We're living in Aix this year.", "Nous habitons à Aix cette année."]], "trap": "« I work » (en général) et « I'm working » (maintenant) se traduisent tous les deux par « je travaille » : c'est le contexte qui choisit."}, {"id": "preterit", "cat": "Les verbes", "title": "Le passé simple (prétérit)", "rule": "Il sert pour une action terminée, à un moment précis du passé. Les verbes réguliers prennent -ed (worked, played). Les verbes irréguliers ont leur propre forme, à apprendre par cœur : voir la liste des verbes irréguliers. Le prétérit est le même à toutes les personnes.", "ex": [["I worked yesterday.", "J'ai travaillé hier."], ["We went to London in 2020.", "Nous sommes allés à Londres en 2020."], ["She bought a car.", "Elle a acheté une voiture."], ["He saw the film last week.", "Il a vu le film la semaine dernière."]], "trap": "Le passé composé français (« j'ai mangé ») se traduit le plus souvent par un prétérit (« I ate ») dès qu'on précise quand."}, {"id": "present-perfect", "cat": "Les verbes", "title": "Le present perfect (I have done)", "rule": "Il relie le passé au présent : une expérience de la vie, un résultat visible maintenant, ou une action qui dure encore. Il se forme avec « have » (ou « has ») + le participe passé. Pas de date précise avec lui.", "ex": [["I have visited Korea.", "J'ai déjà visité la Corée."], ["She has lost her keys.", "Elle a perdu ses clés (elle ne les a toujours pas)."], ["I've lived here for 3 years.", "J'habite ici depuis 3 ans."], ["Have you ever eaten kimchi?", "As-tu déjà mangé du kimchi ?"]], "trap": "« J'habite ici depuis 3 ans » ne se dit pas au présent : « I have lived here for 3 years », jamais « I live here since 3 years »."}, {"id": "futur", "cat": "Les verbes", "title": "Le futur : will et going to", "rule": "« Will » + verbe sert pour une décision prise sur le moment, une promesse ou une prévision. « Be going to » + verbe sert pour un projet déjà décidé, ou quelque chose qu'on voit arriver.", "ex": [["I'll call you tomorrow.", "Je t'appellerai demain."], ["I'm going to buy a house.", "Je vais acheter une maison."], ["It's going to rain.", "Il va pleuvoir."], ["I'll help you!", "Je vais t'aider !"]], "trap": "Après « when » pour parler du futur, on met le présent : « When I arrive, I'll call you », jamais « When I will arrive »."}, {"id": "modaux", "cat": "Les verbes", "title": "Can, must, should", "rule": "« Can » exprime la capacité ou la permission, « must » l'obligation forte, « should » le conseil. Ils sont suivis du verbe sans « to », ne prennent jamais de -s, et forment leur négation directement : can't, mustn't, shouldn't.", "ex": [["I can swim.", "Je sais nager."], ["You must wear a helmet.", "Tu dois porter un casque."], ["You should rest.", "Tu devrais te reposer."], ["He can't come.", "Il ne peut pas venir."]], "trap": "« You mustn't » veut dire « tu ne dois surtout pas » ; pour « tu n'es pas obligé », on dit « you don't have to »."}, {"id": "questions", "cat": "Les verbes", "title": "Poser une question et dire non", "rule": "Au présent, on ajoute « do » (ou « does » avec he, she, it) ; au passé, « did ». Le verbe principal reste alors à la base. Avec « to be » et les modaux (can, must…), pas besoin de « do » : on inverse simplement.", "ex": [["Do you like coffee?", "Aimes-tu le café ?"], ["She doesn't work today.", "Elle ne travaille pas aujourd'hui."], ["Did you see him?", "L'as-tu vu ?"], ["Are you ready?", "Es-tu prêt ?"]], "trap": "Après « does » ou « did », le verbe perd son -s ou son passé : « Does she work? », « Did he go? », jamais « Does she works? » ou « Did he went? »."}, {"id": "ordre", "cat": "Construire une phrase", "title": "L'ordre des mots", "rule": "La phrase suit l'ordre sujet + verbe + complément. L'adjectif se place toujours avant le nom, et il ne s'accorde jamais.", "ex": [["a red car", "une voiture rouge"], ["two big houses", "deux grandes maisons"], ["She speaks English very well.", "Elle parle très bien anglais."], ["I like this old song.", "J'aime cette vieille chanson."]], "trap": "L'adjectif ne prend jamais de -s : « two big houses », jamais « two bigs houses »."}, {"id": "in-on-at", "cat": "Construire une phrase", "title": "In, on, at", "rule": "Pour le temps : « at » avec une heure (at 8 o'clock), « on » avec un jour ou une date (on Monday), « in » avec un mois, une année, une saison (in July, in 2026). Pour le lieu : « in » à l'intérieur (in the box, in Paris), « on » sur une surface (on the table), « at » à un point précis (at the station, at home).", "ex": [["at 3 o'clock", "à 3 heures"], ["on Friday", "vendredi"], ["in summer", "en été"], ["at work, at home", "au travail, à la maison"]], "trap": "On dit « at night » mais « in the morning », et « at the weekend » (Royaume-Uni) ou « on the weekend » (États-Unis)."}, {"id": "comparer", "cat": "Construire une phrase", "title": "Comparer : bigger, the biggest", "rule": "Pour un adjectif court, on ajoute -er pour comparer (bigger than) et -est pour le superlatif (the biggest). Pour un adjectif long, on utilise « more » et « the most » (more interesting, the most interesting).", "ex": [["He is taller than me.", "Il est plus grand que moi."], ["the biggest city", "la plus grande ville"], ["more expensive", "plus cher"], ["the most beautiful day", "le plus beau jour"]], "trap": "Quelques comparatifs sont irréguliers : good, better, the best ; bad, worse, the worst ; far, further, the furthest."}, {"id": "there-is", "cat": "Construire une phrase", "title": "There is, there are", "rule": "C'est l'équivalent de « il y a ». « There is » s'utilise avec un singulier, « there are » avec un pluriel. Au passé : « there was », « there were ».", "ex": [["There is a dog in the garden.", "Il y a un chien dans le jardin."], ["There are many people.", "Il y a beaucoup de gens."], ["Is there a bank near here?", "Y a-t-il une banque près d'ici ?"], ["There were two cars.", "Il y avait deux voitures."]], "trap": "« Il y a » pour une durée passée ne se dit pas « there is » : « il y a deux ans » se dit « two years ago »."}, {"id": "frequence", "cat": "Construire une phrase", "title": "Always, often, never : où les placer", "rule": "Les adverbes de fréquence (always, usually, often, sometimes, rarely, never) se placent avant le verbe principal, mais après « to be ».", "ex": [["I always drink coffee.", "Je bois toujours du café."], ["She is never late.", "Elle n'est jamais en retard."], ["We often go to the beach.", "Nous allons souvent à la plage."], ["He sometimes works at night.", "Il travaille parfois la nuit."]], "trap": "En français, l'adverbe vient après le verbe (« je bois toujours ») ; en anglais, avant : « I always drink », jamais « I drink always »."}, {"id": "faux-amis", "cat": "Construire une phrase", "title": "Les faux amis", "rule": "Certains mots anglais ressemblent à des mots français mais veulent dire autre chose. Les plus piégeux : actually (en fait), library (bibliothèque), sensible (raisonnable), eventually (finalement), to attend (assister à), currently (actuellement), a lecture (un cours magistral).", "ex": [["Actually, I agree.", "En fait, je suis d'accord."], ["I go to the library.", "Je vais à la bibliothèque."], ["That's sensible.", "C'est raisonnable."], ["She eventually came.", "Elle a fini par venir."]], "trap": "« Actuellement » se dit « currently » ou « at the moment », jamais « actually »."}, {"id": "particules", "cat": "Construire une phrase", "title": "Les verbes à particule", "rule": "Beaucoup de verbes anglais changent de sens avec une petite particule (up, down, out, off, for…). Il faut les apprendre comme des mots à part entière.", "ex": [["get up", "se lever"], ["look for", "chercher"], ["give up", "abandonner"], ["turn off the light", "éteindre la lumière"]], "trap": "« Look at » (regarder), « look for » (chercher) et « look after » (s'occuper de) sont trois verbes différents."}, {"id": "heure-date", "cat": "Construire une phrase", "title": "Dire l'heure et la date", "rule": "Pour l'heure : « It's 3 o'clock », « half past 3 » (3 h 30), « quarter to 4 » (3 h 45). Pour la date, on écrit « July 14 » ou « 14 July » et on dit « the fourteenth of July ». Les jours et les mois prennent toujours une majuscule.", "ex": [["It's ten past six.", "Il est 6 h 10."], ["at half past nine", "à 9 h 30"], ["on Monday, March 3rd", "le lundi 3 mars"], ["in December", "en décembre"]], "trap": "Les jours et les mois prennent une majuscule en anglais (Monday, July), contrairement au français."}];
+const VERBS_EN = [["be", "was / were", "been", "Être"], ["become", "became", "become", "Devenir"], ["begin", "began", "begun", "Commencer"], ["bite", "bit", "bitten", "Mordre"], ["blow", "blew", "blown", "Souffler"], ["break", "broke", "broken", "Casser"], ["bring", "brought", "brought", "Apporter"], ["build", "built", "built", "Construire"], ["burn", "burnt / burned", "burnt / burned", "Brûler"], ["buy", "bought", "bought", "Acheter"], ["catch", "caught", "caught", "Attraper"], ["choose", "chose", "chosen", "Choisir"], ["come", "came", "come", "Venir"], ["cost", "cost", "cost", "Coûter"], ["cut", "cut", "cut", "Couper"], ["deal", "dealt", "dealt", "Traiter"], ["dig", "dug", "dug", "Creuser"], ["do", "did", "done", "Faire"], ["draw", "drew", "drawn", "Dessiner"], ["dream", "dreamt / dreamed", "dreamt / dreamed", "Rêver"], ["drink", "drank", "drunk", "Boire"], ["drive", "drove", "driven", "Conduire"], ["eat", "ate", "eaten", "Manger"], ["fall", "fell", "fallen", "Tomber"], ["feed", "fed", "fed", "Nourrir"], ["feel", "felt", "felt", "Ressentir"], ["fight", "fought", "fought", "Se battre"], ["find", "found", "found", "Trouver"], ["fly", "flew", "flown", "Voler (dans les airs)"], ["forbid", "forbade", "forbidden", "Interdire"], ["forget", "forgot", "forgotten", "Oublier"], ["forgive", "forgave", "forgiven", "Pardonner"], ["freeze", "froze", "frozen", "Geler"], ["get", "got", "got / gotten", "Obtenir"], ["give", "gave", "given", "Donner"], ["go", "went", "gone", "Aller"], ["grow", "grew", "grown", "Grandir"], ["hang", "hung", "hung", "Accrocher"], ["have", "had", "had", "Avoir"], ["hear", "heard", "heard", "Entendre"], ["hide", "hid", "hidden", "Cacher"], ["hit", "hit", "hit", "Frapper"], ["hold", "held", "held", "Tenir"], ["hurt", "hurt", "hurt", "Blesser"], ["keep", "kept", "kept", "Garder"], ["know", "knew", "known", "Savoir"], ["lay", "laid", "laid", "Poser"], ["lead", "led", "led", "Mener"], ["learn", "learnt / learned", "learnt / learned", "Apprendre"], ["leave", "left", "left", "Partir"], ["lend", "lent", "lent", "Prêter"], ["let", "let", "let", "Laisser"], ["lie", "lay", "lain", "Être allongé"], ["light", "lit", "lit", "Allumer"], ["lose", "lost", "lost", "Perdre"], ["make", "made", "made", "Fabriquer"], ["mean", "meant", "meant", "Signifier"], ["meet", "met", "met", "Rencontrer"], ["pay", "paid", "paid", "Payer"], ["put", "put", "put", "Mettre"], ["quit", "quit", "quit", "Quitter"], ["read", "read", "read", "Lire"], ["ride", "rode", "ridden", "Monter (à vélo, à cheval)"], ["ring", "rang", "rung", "Sonner"], ["rise", "rose", "risen", "Se lever"], ["run", "ran", "run", "Courir"], ["say", "said", "said", "Dire"], ["see", "saw", "seen", "Voir"], ["sell", "sold", "sold", "Vendre"], ["send", "sent", "sent", "Envoyer"], ["set", "set", "set", "Fixer"], ["shake", "shook", "shaken", "Secouer"], ["shine", "shone", "shone", "Briller"], ["shoot", "shot", "shot", "Tirer"], ["show", "showed", "shown", "Montrer"], ["shut", "shut", "shut", "Fermer"], ["sing", "sang", "sung", "Chanter"], ["sink", "sank", "sunk", "Couler"], ["sit", "sat", "sat", "S'asseoir"], ["sleep", "slept", "slept", "Dormir"], ["speak", "spoke", "spoken", "Parler"], ["spend", "spent", "spent", "Dépenser"], ["stand", "stood", "stood", "Être debout"], ["steal", "stole", "stolen", "Voler (dérober)"], ["stick", "stuck", "stuck", "Coller"], ["sting", "stung", "stung", "Piquer"], ["strike", "struck", "struck", "Frapper"], ["swear", "swore", "sworn", "Jurer"], ["swim", "swam", "swum", "Nager"], ["take", "took", "taken", "Prendre"], ["teach", "taught", "taught", "Enseigner"], ["tear", "tore", "torn", "Déchirer"], ["tell", "told", "told", "Raconter"], ["think", "thought", "thought", "Penser"], ["throw", "threw", "thrown", "Lancer"], ["understand", "understood", "understood", "Comprendre"], ["wake", "woke", "woken", "Se réveiller"], ["wear", "wore", "worn", "Porter (un vêtement)"], ["win", "won", "won", "Gagner"], ["write", "wrote", "written", "Écrire"]].map(([b, p, pp, fr]) => ({ b, fr, f: [p, pp] }));
+const VLAB_EN = ['Prétérit', 'Participe passé'];
+const MODES = [['rev', 'Révision'], ['sprint', 'Sprint 60 s'], ['duel', 'Duel'], ['verbs', 'Verbes']];
 const flagOf = q => TR === 'e' ? 'Écoute → ' + langName(q.al) + (q.dict ? ' (dictée)' : '') : (q.pl === 'fr' ? 'Français' : getLang(q.pl).name) + ' → ' + langName(q.al);
 function pickQ(exclude) {
   const S = answerLangs(), idx = cpIndex();
@@ -766,7 +826,7 @@ function pickQ(exclude) {
   if (fresh.length) pool = fresh;
   if (!pool.length) return null;
   const w = pool[Math.floor(Math.random() * pool.length)], qs = qsFor(w, S, idx);
-  return { id: w.id, ...qs[Math.floor(Math.random() * qs.length)] };
+  return { id: w.id, ...withAlts(qs[Math.floor(Math.random() * qs.length)], w) };
 }
 // result of an answer outside the normal review (sprint, boss): same rules, no retype
 function applyResult(w, good) {
@@ -776,7 +836,7 @@ function applyResult(w, good) {
     addDay();
     if (isDue(w)) { to = Math.min(from + 1, TOP); upd(w, { lvl: to, due: midnight(Date.now() + INTER[to] * DAY), ok: (ST(w).ok || 0) + 1 }); }
     else upd(w, { ok: (ST(w).ok || 0) + 1 });
-  } else { to = 0; upd(w, { lvl: 0, due: Date.now(), ko: (ST(w).ko || 0) + 1 }); }
+  } else { to = 0; upd(w, { lvl: 0, due: Date.now(), ko: (ST(w).ko || 0) + 1, lastKo: Date.now() }); }
   if (to === TOP && from !== TOP) ui.fxMastered = true;
   popBox = to !== from ? to : -1;
   popScore = PTS[to] > PTS[from];
@@ -1850,7 +1910,7 @@ function bossQ() {
   const S = b.rules.includes('trick') ? uniq(['fr', ...cfg.filt.on]).sort(() => Math.random() - .5) : answerLangs();
   let qs = qsFor(w, S, cpIndex());
   if (b.rules.includes('trick') && qs.length > 1) { const al = qs[Math.floor(Math.random() * qs.length)].al; qs = qs.filter(q => q.al === al); }
-  const q = qs.length ? { id: w.id, ...qs[Math.floor(Math.random() * qs.length)] } : { id: w.id, prompt: w.en, pl: wLang(w), answers: w.fr, al: 'fr' };
+  const q = qs.length ? { id: w.id, ...withAlts(qs[Math.floor(Math.random() * qs.length)], w) } : { id: w.id, prompt: w.en, pl: wLang(w), answers: w.fr, al: 'fr' };
   if (b.rules.includes('chrono')) b.deadline = Date.now() + CHRONO_S * 1000;
   return q;
 }
@@ -2106,7 +2166,8 @@ function renderDuel() {
     <form id="df" autocomplete="off" style="margin-top:14px">${answerInput(q, res ? 'Entrée pour continuer' : 'En ' + langName(q.al) + '…', res ? 'next' : 'done')}<div class="row"><button class="btn grow" type="submit">${res ? (d.i + 1 >= d.qs.length ? 'Terminer' : 'Mot suivant') : 'Valider'}</button></div></form>
   </div>`;
 }
-const modeBar = () => `<div class="modes">${MODES.map(([k, l]) => `<button class="mode" data-a="mode" data-k="${k}" aria-pressed="${(ui.mode || 'rev') === k}">${l}</button>`).join('')}</div>`;
+const trackSeg = () => `<div class="seg" role="group" aria-label="Façon de réviser"><button data-a="revtrack" data-k="w" aria-pressed="${TR === 'w'}">Vue</button><button data-a="revtrack" data-k="e" aria-pressed="${TR === 'e'}">Ouïe</button></div>`;
+const modeBar = () => trackSeg() + `<div class="modes">${MODES.map(([k, l]) => `<button class="mode" data-a="mode" data-k="${k}" aria-pressed="${(ui.mode || 'rev') === k}">${l}</button>`).join('')}</div>`;
 
 /* ---------- backup ---------- */
 const backupJSON = () => JSON.stringify({ app: 'mon-vocabulaire', v: 1, savedAt: new Date().toISOString(), cfg, words: [...words.values()] });
@@ -2138,9 +2199,9 @@ function renderHeader() {
   const sc = score();
   $('#sScore').textContent = fmt(sc);
   $('#score').classList.toggle('pop', popScore); popScore = false;
-  const st = streakNow(), g = goalOf(), tc = todayCount();
+  const st = streakNow(), tc = todayCount(), g = nextTier(tc) || TIERS[TIERS.length - 1], tr = tierOfN(tc);
   const flame = '<svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 0c1 3 5 5 5 9.5A5 5 0 0 1 2 9.5C2 7 4 6 4 4c1.5 1 2 2.5 2 3.5C7.5 6 7.5 3 7 0z" fill="var(--accent)"/></svg>';
-  $('#sStreak').innerHTML = `${ring(tc / g, 20, 3.5)}<span><b>${Math.min(tc, g)}/${g}</b> aujourd'hui</span><span class="sep">·</span>${flame}<span>${st ? `<b>${plural(st, 'jour', 'jours')}</b> d'affilée` : 'série à lancer'}</span>`;
+  $('#sStreak').innerHTML = `${ring(tc / g, 20, 3.5)}<span><b>${fmt(tc)}/${g}</b> aujourd'hui${tr >= 0 ? ` · palier ${tr + 1}` : ''}</span><span class="sep">·</span>${flame}<span>${st ? `<b>${plural(st, 'jour', 'jours')}</b> d'affilée` : 'série à lancer'}</span>`;
   const lb = cfg.lastBadge;
   $('#sBest').textContent = 'points · ' + titleOf(sc);
   $('#sTrack').innerHTML = TR === 'e' ? `Ouïe · <b>${fmt(scoreE())}</b> pts` : `Vue · <b>${fmt(scoreW())}</b> pts`;
@@ -2152,7 +2213,7 @@ function renderHeader() {
   const crown = '<svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M1 11 2 2l4.5 4L9 0l2.5 6L16 2l1 9z" fill="var(--accent)"/></svg>';
   $('#boxes').innerHTML = counts.map((c, i) => `<div class="bx${i === TOP ? ' trophy' : ''}${i === popBox ? ' pop' : ''}" title="${plural(c, 'mot', 'mots')} · ${PTS[i]} pts chacun"><i style="height:${Math.round(c / max * 100)}%"></i>${i === TOP ? crown : ''}<b>${c}</b><small>${BOXL[i]}</small></div>`).join('');
   popBox = -1;
-  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view || (b.dataset.v === 'rev' && view === 'ear') || (b.dataset.v === 'hunt' && view === 'best')));
   $('#gear').setAttribute('aria-pressed', view === 'set');
 }
 function ansChips() {
@@ -2185,9 +2246,13 @@ function renderRev() {
   if (!words.size) return `<div class="empty"><h2>Ta boîte est vide</h2><p>Ajoute tes premiers mots pour commencer à réviser.</p><button class="btn" data-a="goadd">Ajouter des mots</button></div>`;
   if (!MODES.some(m => m[0] === ui.mode)) ui.mode = 'rev';
   const mode = ui.mode;
+  if (mode === 'verbs') return modeBar() + renderVerbMode();
   if (mode !== 'rev') return modeBar() + renderFilters() + (mode === 'sprint' ? renderSprint() : renderDuel());
   const s = session;
   const head = modeBar() + renderFilters();
+  if (s && s.focus && s.state === 'done') return head + `<div class="card done"><b class="big">Série terminée !</b>
+      <div class="sum"><span>${plural(s.done, 'réponse', 'réponses')}</span><span>${s.good} justes</span><span class="pts">${s.gained >= 0 ? '+' : ''}${s.gained} pts</span></div>
+      <div class="row"><button class="btn" data-a="rerev">Reprendre la révision du jour</button><button class="btn ghost" data-a="goweak">Retour aux points faibles</button></div></div>`;
   if (!s || s.state === 'done') {
     const any = [...words.values()].some(inFilter);
     return head + `<div class="card done"><b class="big">${s && s.done ? 'Bravo !' : 'Tout est à jour'}</b>
@@ -2203,12 +2268,12 @@ function renderRev() {
   const move = q.to !== q.from ? ` · case ${BOXL[q.to]}` : '';
   const flagTxt = flagOf(q);
   let fb = '';
-  if (s.state === 'right') fb = `<div class="fb ok">Juste ! <span class="pts">${q.delta > 0 ? '+' + q.delta + ' pts' : ''}</span>${move}${q.to === TOP && q.from !== TOP ? ' · mot maîtrisé !' : ''}${q.loose ? `<small>Bonne réponse ! Orthographe exacte : ${esc(q.answers.join(' ou '))}</small>` : q.answers.length > 1 ? `<small>Toutes les réponses : ${esc(q.answers.join(' ou '))}</small>` : ''}</div>`;
-  if (s.state === 'wrong') fb = `<div class="fb ko">Ta réponse : <span class="yours">${esc(q.given)}</span><span class="right">${esc(q.answers.join(' ou '))}</span><small>${q.delta < 0 ? `<span class="pts">${q.delta} pts</span> · ` : ''}retour en case Nouv.</small>${mustRetype(q) ? `<small><b>Recopie ${q.answers.flatMap(variants).length > 1 ? 'une de ces réponses' : 'la bonne réponse'} pour continuer.</b></small>` : ''}</div>`;
+  if (s.state === 'right') fb = `<div class="fb ok">Juste ! <span class="pts">${q.delta > 0 ? '+' + q.delta + ' pts' : ''}</span>${move}${q.to === TOP && q.from !== TOP ? ' · mot maîtrisé !' : ''}${q.altHit ? `<small>« ${esc(q.prompt.join(' / '))} » se dit aussi comme ça, mais ici on attendait <b>${esc(q.answers.join(' ou '))}</b>. Ajoute un indice dans Bibliothèque › À préciser pour lever le doute.</small>` : q.loose ? `<small>Bonne réponse ! Orthographe exacte : ${esc(q.answers.join(' ou '))}</small>` : q.answers.length > 1 ? `<small>Toutes les réponses : ${esc(q.answers.join(' ou '))}</small>` : ''}</div>`;
+  if (s.state === 'wrong') fb = `<div class="fb ko">Ta réponse : <span class="yours">${esc(q.given)}</span><span class="right">${esc(q.answers.join(' ou '))}</span>${q.conf ? `<small class="conf">Attention, tu as confondu : « ${esc(q.conf.said)} » veut dire « ${esc(q.conf.is)} ».</small>` : ''}<small>${q.delta < 0 ? `<span class="pts">${q.delta} pts</span> · ` : ''}retour en case Nouv.</small>${mustRetype(q) ? `<small><b>Recopie ${q.answers.flatMap(variants).length > 1 ? 'une de ces réponses' : 'la bonne réponse'} pour continuer.</b></small>` : ''}</div>`;
   const retype = s.state === 'wrong' && mustRetype(q);
   if (s.state === 'ask') autoSay('q' + s.done + q.id, q.prompt[0], q.pl); else autoSay('a' + s.done + q.id, q.answers[0], q.al);
   const ph = s.state === 'ask' ? 'En ' + ansName + '…' : retype ? 'Recopie en ' + ansName + '…' : 'Entrée pour le mot suivant';
-  const prog = s.extra ? `Entraînement libre · ${s.done}` : `Encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)} à revoir`;
+  const prog = s.extra ? `Entraînement libre · ${s.done}` : s.focus ? `Points faibles · encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)}` : `Encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)} à revoir`;
   const party = ui.celebrate ? `<div class="party"><b>Ton premier mot maîtrisé !</b><p>Ça fait au moins 2 mois que tu révises régulièrement. Bravo, continue comme ça.</p>${SUPPORT_URL ? `<p>Si l'appli t'aide à progresser, tu peux soutenir son développement.</p><div class="row"><a class="btn" href="${esc(SUPPORT_URL)}" target="_blank" rel="noopener">Soutenir l'appli</a><button class="btn ghost" type="button" data-a="party">Plus tard</button></div>` : `<div class="row"><button class="btn" type="button" data-a="party">Merci !</button></div>`}</div>` : '';
   return head + party + `<div class="card ${cls}">
     <div class="dir"><span class="flag">${esc(flagTxt)}</span><span>${s.combo >= 3 ? `<span class="combo">Série de ${s.combo}</span> · ` : ''}${prog}</span></div>
@@ -2224,8 +2289,7 @@ function renderRev() {
 function libOptions(lang, sel) {
   return libsOf(lang).map(l => `<option value="${l.id}"${l.id === sel ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
 }
-function renderLib() {
-  if (!ui.libLang || !cfg.langs.some(l => l.id === ui.libLang)) ui.libLang = cfg.langs[0].id;
+function renderLibWords() {
   const lang = ui.libLang, L = getLang(lang), q = norm(ui.q);
   const ws = [...words.values()].filter(w => wLang(w) === lang && (!q || [...w.en, ...w.fr].some(x => norm(x).includes(q))));
   const libs = libsOf(lang);
@@ -2253,7 +2317,6 @@ function renderLib() {
       <ul class="list">${lw.map(row).join('')}</ul>`;
   };
   return `<section>
-    <div class="fl" style="margin-bottom:12px">${cfg.langs.map(l => `<button class="chip" data-a="liblang" data-id="${l.id}" aria-pressed="${l.id === lang}">${esc(l.name)}</button>`).join('')}<button class="chip add" data-a="golang">+ Langue</button></div>
     <input id="q" type="search" placeholder="Chercher un mot…" value="${esc(ui.q)}" aria-label="Chercher">
     ${ui.newLib ? `<form class="panel" id="nl"><label for="n-n" style="margin-top:0">Nouveau thème en ${esc(lower(L.name))}</label><input id="n-n" placeholder="ex. Chantier, Leçon 6, Verbes…"><div class="row"><button class="btn small" type="submit">Créer</button><button class="btn ghost small" type="button" data-a="newlib">Annuler</button></div></form>`
       : `<div class="row"><button class="btn ghost small" data-a="newlib">Nouveau thème</button><button class="btn ghost small" data-a="autosort">Ranger automatiquement</button></div>`}
@@ -2261,6 +2324,243 @@ function renderLib() {
     ${orphan.length ? `<div class="libh"><h3>Sans thème</h3></div><ul class="list">${orphan.map(row).join('')}</ul>` : ''}
     ${!ws.length ? `<p class="note">${q ? 'Aucun mot ne correspond.' : 'Aucun mot dans cette bibliothèque pour l’instant.'}</p>` : ''}
   </section>`;
+}
+/* ---------- library: my words, weak points, to clarify, grammar, verbs ---------- */
+const LIBTABS = [['mots', 'Mes mots'], ['faibles', 'Points faibles'], ['preciser', 'À préciser'], ['gram', 'Grammaire'], ['verbes', 'Verbes']];
+function renderLib() {
+  if (!ui.libLang || !cfg.langs.some(l => l.id === ui.libLang)) ui.libLang = cfg.langs[0].id;
+  if (!LIBTABS.some(t => t[0] === ui.libTab)) ui.libTab = 'mots';
+  const lang = ui.libLang, tab = ui.libTab;
+  const head = `<div class="fl" style="margin-bottom:10px">${cfg.langs.map(l => `<button class="chip" data-a="liblang" data-id="${l.id}" aria-pressed="${l.id === lang}">${esc(l.name)}</button>`).join('')}<button class="chip add" data-a="golang">+ Langue</button></div>
+    <div class="subtabs" role="tablist">${LIBTABS.map(([k, n]) => `<button class="chip" role="tab" data-a="libtab" data-k="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>`;
+  const body = tab === 'faibles' ? renderWeak(lang) : tab === 'preciser' ? renderAmbig(lang) : tab === 'gram' ? renderGram(lang) : tab === 'verbes' ? renderVerbs(lang) : renderLibWords();
+  return `<section class="libhead">${head}</section>` + body;
+}
+const stOf = (w, tr) => tr === 'e' ? (w.e || { lvl: 0, ok: 0, ko: 0 }) : w;
+const rateOf = st => { const t = (st.ok || 0) + (st.ko || 0); return t ? (st.ok || 0) / t : 1; };
+function weakList(lang, tr) {
+  return [...words.values()].filter(w => wLang(w) === lang).map(w => ({ w, st: stOf(w, tr) }))
+    .filter(({ st }) => (st.ko || 0) > 0 && (st.lvl || 0) < TOP && rateOf(st) < .8)
+    .sort((a, b) => (b.st.ko * (1 - rateOf(b.st))) - (a.st.ko * (1 - rateOf(a.st))) || (b.st.lastKo || 0) - (a.st.lastKo || 0))
+    .slice(0, 30);
+}
+const shortDate = t => { if (!t) return '—'; const d = Math.round((midnight(Date.now()) - midnight(t)) / DAY); return d <= 0 ? "aujourd'hui" : d === 1 ? 'hier' : `il y a ${d} j`; };
+function confPairs(lang) {
+  return Object.entries(cfg.confus || {}).map(([k, c]) => ({ ...c, a: words.get(c.a), b: words.get(c.b) }))
+    .filter(c => c.a && c.b && wLang(c.a) === lang && wLang(c.b) === lang).sort((x, y) => y.n - x.n || y.t - x.t).slice(0, 20);
+}
+// words that look almost the same (though / through), among the words already missed at least once
+function lookAlikes(lang) {
+  const all = [...words.values()].filter(w => wLang(w) === lang);
+  const key = w => normT(noHint(w.en[0]), lang).replace(/\s+/g, ' ');
+  const missed = all.filter(w => (w.ko || 0) + (w.e?.ko || 0) > 0);
+  const out = [], seen = new Set();
+  for (const a of missed) for (const b of all) {
+    if (a === b) continue;
+    const ka = key(a), kb = key(b), id = [a.id, b.id].sort().join('|');
+    if (seen.has(id) || ka === kb || ka.length < 4 || kb.length < 4 || ka[0] !== kb[0]) continue;
+    const d = lev(ka, kb), tol = Math.min(ka.length, kb.length) >= 6 ? 2 : 1;
+    if (d <= tol) { seen.add(id); out.push({ a, b, d }); }
+    if (out.length >= 15) return out;
+  }
+  return out;
+}
+function renderWeak(lang) {
+  const tr = ui.weakTr || 'w', L = getLang(lang), list = weakList(lang, tr);
+  const seg = `<div class="seg" role="group" aria-label="Parcours"><button data-a="weaktr" data-k="w" aria-pressed="${tr === 'w'}">Vue</button><button data-a="weaktr" data-k="e" aria-pressed="${tr === 'e'}">Ouïe</button></div>`;
+  const table = list.length ? `<div class="tscroll"><table class="wtab"><thead><tr><th>${esc(L.name)}</th><th>Français</th><th>Erreurs</th><th>Réussite</th><th>Dernière erreur</th></tr></thead><tbody>
+    ${list.map(({ w, st }) => `<tr><td lang="${esc(L.code)}"><b>${esc(w.en.join(' / '))}</b></td><td>${esc(w.fr.join(' / '))}</td><td>${st.ko}</td><td>${Math.round(rateOf(st) * 100)} %</td><td>${shortDate(st.lastKo)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row"><button class="btn grow" data-a="weakrev">Réviser ces ${list.length} mots</button></div>`
+    : `<p class="note">Aucun point faible ${tr === 'e' ? "à l'ouïe" : 'à la vue'} pour l'instant. Les mots que tu rates souvent apparaîtront ici.</p>`;
+  const cp = confPairs(lang), la = lookAlikes(lang);
+  const pair = (a, b, extra) => `<li class="cpair"><span><b lang="${esc(L.code)}">${esc(a.en.join(' / '))}</b> = ${esc(a.fr.join(' / '))}</span><span class="vs">↔</span><span><b lang="${esc(L.code)}">${esc(b.en.join(' / '))}</b> = ${esc(b.fr.join(' / '))}</span>${extra ? `<small>${extra}</small>` : ''}</li>`;
+  return `<section><h2>Les mots que tu rates le plus</h2>${seg}${table}</section>
+  <section><h2>Les mots que tu confonds</h2>
+    ${cp.length ? `<ul class="cpairs">${cp.map(c => pair(c.a, c.b, `confondus ${c.n} fois · ${shortDate(c.t)}`)).join('')}</ul><div class="row"><button class="btn ghost grow" data-a="confrev">Réviser ces paires</button></div>`
+      : '<p class="note" style="margin-top:0">Quand ta réponse fausse est en fait la traduction d\'un autre de tes mots, l\'appli le note ici.</p>'}
+    <h3 style="margin-top:18px">Des mots qui se ressemblent</h3>
+    ${la.length ? `<ul class="cpairs">${la.map(c => pair(c.a, c.b)).join('')}</ul><div class="row"><button class="btn ghost grow" data-a="likerev">Réviser ces mots</button></div>`
+      : '<p class="note" style="margin-top:0">Aucun mot presque identique parmi ceux que tu as déjà ratés.</p>'}
+  </section>`;
+}
+// words sharing the same translation, at least one without a hint in brackets
+function ambigGroups(lang) {
+  const all = [...words.values()].filter(w => wLang(w) === lang), groups = [];
+  const by = (side, keyf) => {
+    const m = new Map();
+    all.forEach(w => uniq(w[side].map(keyf)).forEach(k => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(w); }));
+    m.forEach((ws, k) => { if (ws.length > 1 && ws.some(w => !hasHint(w[side]))) groups.push({ side, k, ws, label: noHint(ws[0][side].find(x => keyf(x) === k) || k).trim() }); });
+  };
+  by('fr', frBase);
+  by('en', x => normT(noHint(x), lang));
+  return groups.slice(0, 40);
+}
+function renderAmbig(lang) {
+  const L = getLang(lang), gs = ambigGroups(lang);
+  if (!gs.length) return `<section><h2>À préciser</h2><p class="note" style="margin-top:0">Rien à préciser : aucun de tes mots ne partage la même traduction sans indice.</p></section>`;
+  const other = side => side === 'fr' ? 'en' : 'fr';
+  return `<section><h2>À préciser</h2>
+    <p class="note" style="margin-top:0">Ces mots ont la même traduction. Ajoute un petit indice entre parenthèses pour savoir lequel est attendu, par exemple « géographie » pour Map et « à jouer » pour Card.</p>
+    ${gs.map(g => `<div class="ambig"><b class="amk">${esc(g.label)}</b>
+      ${g.ws.map(w => `<form class="amrow" data-id="${w.id}" data-side="${g.side}" data-k="${esc(g.k)}"><span class="amw"${g.side === 'fr' ? ` lang="${esc(L.code)}"` : ''}>${esc(w[other(g.side)].join(' / '))}</span><span class="amcur">${esc(w[g.side].filter(x => (g.side === 'fr' ? frBase(x) : normT(noHint(x), lang)) === g.k).join(' / '))}</span>
+        <input class="amin" placeholder="Indice" aria-label="Indice pour ${esc(w[other(g.side)][0])}" value="${esc(((w[g.side].find(x => /\(.+\)/.test(x)) || '').match(/\(([^)]*)\)/) || [])[1] || '')}"><button class="btn small" type="submit">OK</button></form>`).join('')}</div>`).join('')}
+  </section>`;
+}
+/* grammar */
+const userRules = lang => (cfg.gram || {})[lang] || [];
+function gramCard(r, mine) {
+  const open = ui.gramOpen === r.id;
+  return `<li class="gcard${open ? ' open' : ''}"><button class="gtitle" data-a="gramopen" data-id="${esc(r.id)}" aria-expanded="${open}">${esc(r.title)}<span aria-hidden="true">${open ? '−' : '+'}</span></button>
+    ${open ? `<div class="gbody"><p>${esc(r.rule)}</p>
+      ${r.ex && r.ex.length ? `<ul class="gex">${r.ex.map(([a, b]) => `<li><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+      ${r.trap ? `<p class="gtrap"><b>Le piège</b> ${esc(r.trap)}</p>` : ''}
+      ${r.ai ? '<p class="note">Fiche créée avec une IA, à vérifier en cas de doute.</p>' : ''}
+      ${mine ? `<div class="row"><button class="btn ghost small" data-a="gramedit" data-id="${esc(r.id)}">Modifier</button>${ui.confirm === 'gram:' + r.id ? `<button class="btn danger small" data-a="gramdel" data-id="${esc(r.id)}">Confirmer la suppression</button>` : `<button class="btn ghost small" data-a="askdel" data-k="gram:${esc(r.id)}">Supprimer</button>`}</div>` : ''}</div>` : ''}</li>`;
+}
+function gramPrompt(lang, topic) {
+  const name = lower(getLang(lang).name), t = (topic || '').trim();
+  return `${t ? `Écris une fiche de grammaire ${name} sur « ${t} »` : `Écris les 20 fiches de grammaire de base de la langue ${name}`}, pour un francophone débutant.
+
+Réponds uniquement avec ${t ? 'la fiche' : 'les fiches'}, sans introduction ni conclusion, exactement sous cette forme :
+## Titre de la fiche
+Règle : la règle expliquée en 2 ou 3 phrases simples, sans jargon.
+Exemple : phrase en ${name} = traduction en français
+Exemple : phrase en ${name} = traduction en français
+Exemple : phrase en ${name} = traduction en français
+Piège : l'erreur la plus fréquente d'un francophone, en une phrase.
+
+Règles :
+- 3 ou 4 exemples courts par fiche.
+- Pas de gras, pas de listes à puces, pas de numéros.`;
+}
+function parseGram(text) {
+  const out = [];
+  String(text).split(/^\s*#{1,3}\s*/m).map(x => x.trim()).filter(Boolean).forEach(block => {
+    const lines = block.split('\n').map(x => x.trim()).filter(Boolean);
+    const title = lines.shift().replace(/[*_]/g, '').trim();
+    const r = { id: uid(), title, rule: '', ex: [], trap: '', ai: true };
+    lines.forEach(l => {
+      const m = l.replace(/^[-*•]\s*/, '').replace(/\*\*/g, '').match(/^(règle|exemple|piège)\s*:\s*(.*)$/i);
+      if (!m) { if (!r.ex.length && !r.trap) r.rule = (r.rule + ' ' + l).trim(); return; }
+      const k = m[1].toLowerCase(), v = m[2].trim();
+      if (k.startsWith('r')) r.rule = v; else if (k.startsWith('p')) r.trap = v; else { const [a, b] = v.split(/\s+=\s+/); r.ex.push([a || v, b || '']); }
+    });
+    if (title && r.rule) out.push(r);
+  });
+  return out;
+}
+function renderGram(lang) {
+  const L = getLang(lang), base = L.code === 'en' ? GRAM_EN : [], mine = userRules(lang);
+  const cats = uniq(base.map(r => r.cat));
+  const ed = ui.gramEdit ? mine.find(r => r.id === ui.gramEdit) : null;
+  const form = ui.gramForm ? `<form class="panel" id="gramf"><label for="gr-t" style="margin-top:0">Titre</label><input id="gr-t" value="${esc(ed?.title || '')}" placeholder="ex. Les verbes en -ing">
+      <label for="gr-r">La règle</label><textarea id="gr-r" rows="3">${esc(ed?.rule || '')}</textarea>
+      <label for="gr-e">Exemples (un par ligne : phrase = traduction)</label><textarea id="gr-e" rows="4" placeholder="I'm working. = Je travaille.">${esc((ed?.ex || []).map(([a, b]) => b ? `${a} = ${b}` : a).join('\n'))}</textarea>
+      <label for="gr-p">Le piège (facultatif)</label><input id="gr-p" value="${esc(ed?.trap || '')}">
+      <div class="row"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-a="gramcancel">Annuler</button></div></form>` : '';
+  const ai = ui.gramAi ? `<div class="panel"><label for="gai-t" style="margin-top:0">Sujet (laisse vide pour les fiches de base)</label><input id="gai-t" value="${esc(ui.gramTopic || '')}" placeholder="ex. le passé composé">
+      <div class="row"><button class="btn small" data-a="gramcopy">Copier la demande</button></div>
+      <p class="hint">Colle-la dans Claude, ChatGPT ou Gemini, puis colle sa réponse ci-dessous.</p>
+      <form id="gramimp"><textarea id="gai-r" rows="6" placeholder="## Titre de la fiche&#10;Règle : …"></textarea><div class="row"><button class="btn small" type="submit">Créer les fiches</button><button class="btn ghost small" type="button" data-a="gramai">Fermer</button></div></form></div>` : '';
+  return `<section><h2>Grammaire ${esc(lower(L.name))}</h2>
+    ${base.length ? cats.map(c => `<h3>${esc(c)}</h3><ul class="glist">${base.filter(r => r.cat === c).map(r => gramCard(r, false)).join('')}</ul>`).join('')
+      : `<p class="note" style="margin-top:0">Pas encore de fiches pour cette langue. Crée les fiches de base avec une IA en un instant.</p>`}
+  </section>
+  <section><h2>Mes règles</h2>
+    ${mine.length ? `<ul class="glist">${mine.map(r => gramCard(r, true)).join('')}</ul>` : '<p class="note" style="margin-top:0">Ajoute tes propres règles, par exemple celles vues en cours.</p>'}
+    ${form}${ai}
+    ${!ui.gramForm && !ui.gramAi ? `<div class="row"><button class="btn ghost" data-a="gramadd">+ Ajouter une règle</button><button class="btn ghost" data-a="gramai">Créer avec une IA</button></div>` : ''}
+  </section>`;
+}
+/* irregular verbs */
+const verbsOf = lang => { const L = getLang(lang); const own = (cfg.verbs || {})[lang]; return own?.list?.length ? own.list : L.code === 'en' ? VERBS_EN : []; };
+const verbLabels = lang => { const own = (cfg.verbs || {})[lang]; return own?.list?.length ? own.labels : VLAB_EN; };
+const vst = (lang, b) => ((cfg.vstat || {})[lang] || {})[b] || { ok: 0, ko: 0 };
+function verbPrompt(lang) {
+  const name = lower(getLang(lang).name);
+  return `Donne-moi la liste des 60 verbes irréguliers les plus courants en ${name}, pour un francophone.
+
+Réponds uniquement avec la liste, sans introduction ni numéros. La première ligne indique les deux formes à apprendre, par exemple :
+# Formes : Passé | Participe passé
+Puis une ligne par verbe, exactement sous cette forme :
+infinitif = traduction en français | forme 1 | forme 2
+
+Règles :
+- Choisis les deux formes les plus utiles à apprendre par cœur pour cette langue.
+- Chaque verbe et chaque traduction commencent par une majuscule.
+- Si une forme a deux variantes, sépare-les par « / ».`;
+}
+function parseVerbs(text) {
+  let labels = ['Forme 1', 'Forme 2'];
+  const list = [];
+  String(text).split('\n').map(x => x.trim()).filter(Boolean).forEach(l => {
+    const h = l.match(/^#+\s*formes?\s*:\s*(.+)$/i);
+    if (h) { const p = h[1].split('|').map(x => x.trim()).filter(Boolean); if (p.length) labels = p; return; }
+    const m = l.replace(/^[-*•]\s*/, '').match(/^(.+?)\s*=\s*(.+?)\s*\|\s*(.+)$/);
+    if (!m) return;
+    const f = m[3].split('|').map(x => x.trim()).filter(Boolean);
+    if (f.length) list.push({ b: m[1].trim(), fr: cap(m[2].trim()), f });
+  });
+  return { labels: labels.slice(0, Math.max(1, ...list.map(v => v.f.length))), list };
+}
+function renderVerbs(lang) {
+  const L = getLang(lang), list = verbsOf(lang), lab = verbLabels(lang), own = !!(cfg.verbs || {})[lang]?.list?.length;
+  const ai = ui.verbAi ? `<div class="panel"><div class="row" style="margin-top:0"><button class="btn small" data-a="verbcopy">Copier la demande</button></div>
+      <p class="hint">Colle-la dans Claude, ChatGPT ou Gemini, puis colle sa réponse ci-dessous.</p>
+      <form id="verbimp"><textarea id="vai-r" rows="6" placeholder="# Formes : Passé | Participe passé&#10;Andare = Aller | andai | andato"></textarea><div class="row"><button class="btn small" type="submit">Créer la liste</button><button class="btn ghost small" type="button" data-a="verbai">Fermer</button></div></form></div>` : '';
+  if (!list.length) return `<section><h2>Verbes irréguliers</h2><p class="note" style="margin-top:0">Pas encore de liste pour cette langue. Crée-la avec une IA : l'appli prépare la demande.</p>${ai || '<div class="row"><button class="btn" data-a="verbai">Créer la liste avec une IA</button></div>'}</section>`;
+  return `<section><h2>Verbes irréguliers <small class="note">${list.length}</small></h2>
+    <div class="row" style="margin-top:0"><button class="btn grow" data-a="verbtrain">S'entraîner</button></div>
+    <div class="tscroll"><table class="wtab vtab"><thead><tr><th>${esc(L.name)}</th>${lab.map(x => `<th>${esc(x)}</th>`).join('')}<th>Français</th></tr></thead><tbody>
+    ${list.map(v => { const st = vst(lang, v.b); return `<tr class="${st.ko > st.ok ? 'hard' : ''}"><td lang="${esc(L.code)}"><b>${esc(v.b)}</b></td>${lab.map((_, i) => `<td lang="${esc(L.code)}">${esc(v.f[i] || '')}</td>`).join('')}<td>${esc(v.fr)}</td></tr>`; }).join('')}</tbody></table></div>
+    ${own ? '<p class="note">Liste créée avec une IA, à vérifier en cas de doute.</p>' : ''}
+    ${ai || `<div class="row"><button class="btn ghost small" data-a="verbai">${own ? 'Remplacer la liste avec une IA' : 'Créer une autre liste avec une IA'}</button></div>`}
+  </section>`;
+}
+// Verbes mode in Réviser: one verb, its forms asked one after the other
+function verbPool() { return cfg.filt.on.flatMap(lang => verbsOf(lang).map(v => ({ lang, v }))); }
+function nextVerb() {
+  const pool = verbPool();
+  if (!pool.length) { ui.vq = null; return; }
+  const last = ui.vq?.v?.b;
+  const cands = pool.length > 1 ? pool.filter(x => x.v.b !== last) : pool;
+  const wt = x => { const st = vst(x.lang, x.v.b); return (st.ko + 1) / (st.ok + 1); };
+  let r = Math.random() * cands.reduce((s, x) => s + wt(x), 0), pick = cands[0];
+  for (const x of cands) { r -= wt(x); if (r <= 0) { pick = x; break; } }
+  ui.vq = { ...pick, step: 0, res: [], state: 'ask' };
+}
+function verbAnswer(val) {
+  const q = ui.vq; if (!q) return;
+  if (q.state === 'done') { nextVerb(); render(); return; }
+  if (!val.trim()) return;
+  const want = q.v.f[q.step], ok = want.split('/').map(x => normT(x.trim(), q.lang)).includes(normT(val, q.lang));
+  q.res.push({ given: val, ok });
+  q.step++;
+  if (q.step >= q.v.f.length) {
+    q.state = 'done';
+    const all = q.res.every(x => x.ok), vs = cfg.vstat || (cfg.vstat = {}), m = vs[q.lang] || (vs[q.lang] = {}), st = m[q.v.b] || { ok: 0, ko: 0 };
+    m[q.v.b] = { ok: st.ok + (all ? 1 : 0), ko: st.ko + (all ? 0 : 1), t: Date.now() };
+    ui.vcount = (ui.vcount || 0) + 1; if (all) { ui.vgood = (ui.vgood || 0) + 1; addDay(); }
+    saveCfg();
+  }
+  render(); if (q.state === 'done') celebrate();
+}
+function renderVerbMode() {
+  if (!ui.vq) nextVerb();
+  const q = ui.vq;
+  if (!q) return `<div class="card done"><b class="big">Pas de verbes irréguliers</b><p>Aucune liste pour les langues choisies. L'anglais en a une toute prête ; pour une autre langue, crée-la dans Bibliothèque › Verbes.</p><button class="btn" data-a="goverbs">Ouvrir la liste des verbes</button></div>`;
+  const lab = verbLabels(q.lang), L = getLang(q.lang);
+  const rows = q.v.f.map((f, i) => { const r = q.res[i]; return `<div class="vrow${r ? (r.ok ? ' ok' : ' ko') : i === q.step ? ' cur' : ''}"><span>${esc(lab[i] || 'Forme ' + (i + 1))}</span><b lang="${esc(L.code)}">${r ? (r.ok ? esc(r.given) : `<s>${esc(r.given)}</s> ${esc(f)}`) : i === q.step && q.state !== 'done' ? '?' : '…'}</b></div>`; }).join('');
+  const done = q.state === 'done', all = done && q.res.every(x => x.ok);
+  return `<div class="card ${done ? (all ? 'ok' : 'ko') : ''}">
+    <div class="dir"><span class="flag">Verbes irréguliers · ${esc(L.name)}</span><span>${ui.vcount ? `${ui.vgood || 0} / ${ui.vcount} justes` : ''}</span></div>
+    <div class="word" lang="${esc(L.code)}">${esc(q.v.b)}</div><p class="note" style="margin:0">${esc(q.v.fr)}</p>
+    <div class="vrows">${rows}</div>
+    ${done ? `<div class="fb ${all ? 'ok' : 'ko'}">${all ? 'Juste !' : 'Pas tout à fait : regarde bien la bonne forme.'}</div>` : ''}
+    <form id="vf" autocomplete="off" style="margin-top:14px">
+      ${done ? '' : `<input id="ans" lang="${esc(L.code)}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(lab[q.step] || 'Forme')}…" aria-label="${esc(lab[q.step] || 'Forme')}">`}
+      <div class="row"><button class="btn grow" type="submit" ${done ? 'id="nextBtn"' : ''}>${done ? 'Verbe suivant' : 'Vérifier'}</button></div>
+    </form></div>`;
 }
 function renderAdd() {
   if (!cfg.langs.some(l => l.id === ui.addLang)) ui.addLang = cfg.langs[0].id;
@@ -2288,7 +2588,7 @@ function renderAdd() {
   </section>`;
 }
 function renderProg() {
-  const sc = score(), nt = nextTitle(sc), g = goalOf(), tc = todayCount(), st = streakNow(), S = cfg.stats, days = S.days || {};
+  const sc = score(), nt = nextTitle(sc), tc = todayCount(), tr = tierOfN(tc), g = nextTier(tc) || TIERS[TIERS.length - 1], st = streakNow(), S = cfg.stats, days = S.days || {};
   const prevT = [...TITLES].reverse().find(x => x[0] <= sc);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dow = (today.getDay() + 6) % 7, WEEKS = 18;
@@ -2297,8 +2597,8 @@ function renderProg() {
   for (let i = 0; i < WEEKS * 7; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     if (d > today) { cells += '<i class="c future"></i>'; continue; }
-    const k = ymd(d), n = days[k] || 0, dg = dayGoal(k), lv = !n ? 0 : n < dg / 2 ? 1 : n < dg ? 2 : 3;
-    cells += `<i class="c l${lv}" style="--gc:${goalCol(dg)}" title="${d.toLocaleDateString('fr-FR')} : ${n} / ${dg}"></i>`;
+    const k = ymd(d), n = days[k] || 0, dg = dayGoal(k), t = n >= dg ? Math.max(0, tierOfN(n)) : 0, lv = !n ? 0 : n < dg / 2 ? 1 : n < dg ? 2 : 3;
+    cells += `<i class="c l${lv}" style="--gc:${tierCol(t)}" title="${d.toLocaleDateString('fr-FR')} : ${n} bonne${n > 1 ? 's' : ''} réponse${n > 1 ? 's' : ''}${n >= dg ? ` · palier ${t + 1}` : ''}"></i>`;
   }
   const vals = achValues();
   const nGot = ACH.reduce((n, a) => n + tierOf(a, vals[a.id]), 0);
@@ -2317,14 +2617,14 @@ function renderProg() {
   return `<section class="prog">
     <div class="ptitle"><div><span class="note">Ton titre</span><b class="tname">${esc(titleOf(sc))}</b><span class="note">${topMsg}</span></div>
       ${nt ? `<div class="bar2"><i style="width:${Math.round((sc - prevT[0]) / (nt[0] - prevT[0]) * 100)}%"></i></div>` : ''}${last}</div>
-    <div class="pgoal">${ring(tc / g, 96, 10, 'var(--btn)')}<div><b class="big2">${Math.min(tc, g)} / ${g}</b><p style="margin:2px 0 8px">${tc >= g ? 'Défi du jour réussi !' : `bonnes réponses aujourd'hui, encore ${g - tc} pour réussir le défi`}</p>
-      <div class="fl"><span>Objectif</span>${[10, 20, 30, 50].map(v => `<button class="chip gchip" data-a="goal" data-val="${v}" aria-pressed="${g === v}" style="--gc:${goalCol(v)}">${v}</button>`).join('')}</div></div></div>
+    <div class="pgoal">${ring(tc / g, 96, 10, 'var(--btn)')}<div><b class="big2">${fmt(tc)}</b><p style="margin:2px 0 8px">${tc < TIERS[0] ? `bonnes réponses aujourd'hui, encore ${TIERS[0] - tc} pour réussir le défi du jour` : nextTier(tc) ? `bonnes réponses · palier ${tr + 1} atteint, encore ${nextTier(tc) - tc} pour le palier ${tr + 2}` : `bonnes réponses · palier maximum atteint, bravo !`}</p>
+      <div class="tiers">${TIERS.map((v, i) => `<span class="${i <= tr ? 'on' : ''}" style="--gc:${tierCol(i)}"><i></i>${v}</span>`).join('')}</div></div></div>
   </section>
   <section><h2>${st ? `${plural(st, 'jour', 'jours')} d'affilée` : 'Ta série'}</h2>
-    <p class="note" style="margin-top:0">Un jour compte quand tu réussis ton défi du jour.${S.best ? ` Record : ${plural(S.best, 'jour', 'jours')}.` : ''}</p>
+    <p class="note" style="margin-top:0">Un jour compte dès 20 bonnes réponses. Plus tu vas loin, plus la case est foncée.${S.best ? ` Record : ${plural(S.best, 'jour', 'jours')}.` : ''}</p>
     <div class="cal">${cells}</div>
-    <div class="legend"><span>Moins</span><i class="c l0"></i><i class="c l1" style="--gc:${goalCol(g)}"></i><i class="c l2" style="--gc:${goalCol(g)}"></i><i class="c l3" style="--gc:${goalCol(g)}"></i><span>Défi réussi</span></div>
-    <div class="legend"><span>Défi de</span>${[10, 20, 30, 50].map(v => `<i class="c l3" style="--gc:${goalCol(v)}"></i><span>${v}</span>`).join('')}</div>
+    <div class="legend"><span>Moins de 20</span><i class="c l0"></i><i class="c l1" style="--gc:${tierCol(0)}"></i><i class="c l2" style="--gc:${tierCol(0)}"></i></div>
+    <div class="legend"><span>Paliers</span>${TIERS.map((v, i) => `<i class="c l3" style="--gc:${tierCol(i)}"></i><span>${v}</span>`).join('')}</div>
   </section>
   <section><h2>Records</h2>
     <div class="recs"><div><b>${S.sprintBest || 0}</b><span>meilleur sprint</span></div><div><b>${S.bestCombo || 0}</b><span>meilleure série de bonnes réponses</span></div><div><b>${S.bossWins || 0}</b><span>${(S.bossWins || 0) > 1 ? 'boss battus' : 'boss battu'}</span></div><div><b>${fmt(S.bestScore || 0)}</b><span>meilleur score</span></div></div>
@@ -2386,8 +2686,8 @@ function renderHelp() {
       <li>Un mot raté perd tous ses points, mais il revient vite pour que tu le rattrapes.</li>
       <li>La case <b>3 mois</b> (avec la couronne) vaut 40 points : un mot qui y arrive est <b>maîtrisé</b>.</li>
       <li>Il faut au moins 2 mois de bonnes réponses (1, 3, 7, 16 puis 35 jours) pour qu'un mot arrive dans la case 3 mois.</li>
-      <li>Le <b>défi du jour</b> (le petit cercle sous le titre) : un nombre de bonnes réponses à atteindre chaque jour. La <b>série</b> compte les jours d'affilée où tu le réussis.</li>
-      <li>Ton <b>titre</b> (Débutant, Apprenti, Explorateur…) évolue avec ton score. Appuie sur la ligne du défi pour voir ta progression et tes succès.</li>
+      <li>Le <b>défi du jour</b> (le petit cercle sous le titre) : la journée compte dès 20 bonnes réponses, puis tu peux atteindre les paliers 40, 70, 100 et 150. La <b>série</b> compte les jours d'affilée où tu fais au moins 20 bonnes réponses.</li>
+      <li>Ton <b>titre</b> (Débutant, Apprenti, Explorateur…) évolue avec ton score. L'onglet <b>Progrès</b> montre ta progression, ton calendrier et tes succès.</li>
     </ul>
     <div class="row"><button class="btn" data-a="gorev">Réviser</button></div>
   </section>`;
@@ -2409,7 +2709,7 @@ function renderSet() {
     <h3 style="margin-top:20px">Présentation</h3>
     <div class="row"><button class="btn ghost" data-a="welcome">Revoir l'écran d'accueil</button>${!framed && !isStandalone() ? '<button class="btn ghost" data-a="install">Installer sur l\'écran d\'accueil</button>' : ''}</div>
     <h3 style="margin-top:20px">Couleurs du calendrier</h3>
-    <p class="note" style="margin-top:0">Une couleur par objectif du défi : 10, 20, 30 et 50.</p>
+    <p class="note" style="margin-top:0">Une couleur par palier du défi : 20, 40, 70, 100 et 150 bonnes réponses.</p>
     <div class="caltheme">${Object.entries(CAL_THEMES).map(([k, [n, c]]) => `<button data-a="caltheme" data-k="${k}" aria-pressed="${(cfg.calTheme || 'feu') === k}"><span>${c.map(x => `<i style="background:${x}"></i>`).join('')}</span>${n}</button>`).join('')}</div>
   </section>
   <section id="langs"><h2>Langues</h2>
@@ -2480,10 +2780,10 @@ function autoSay(key, text, langId) {
 
 /* ---------- welcome screen for a new user ---------- */
 const WELCOME = [
-  ['Bienvenue !', 'Plume &amp; Croc t\'aide à retenir les mots de tes cours. Commence par ajouter tes mots avec le bouton <b>+</b> : un par un, en collant une liste, ou en demandant une liste toute prête à une IA (l\'appli te prépare la demande).'],
+  ['Bienvenue !', 'Plume &amp; Croc t\'aide à retenir les mots de tes cours. Commence par ajouter tes mots avec l\'onglet <b>Ajouter</b>, en bas à droite : un par un, en collant une liste, ou en demandant une liste toute prête à une IA (l\'appli te prépare la demande).'],
   ['Réviser au bon moment', 'Traduis chaque mot en écrivant ta réponse. Juste : le mot monte d\'une case et revient plus tard (1 jour, 3 jours, 1 semaine… jusqu\'à 3 mois). Raté : il revient vite. Plus un mot monte, plus il rapporte de points.'],
-  ['Vue, Ouïe et Monstres', 'En <b>Vue</b>, tu lis le mot. En <b>Ouïe</b>, tu l\'entends seulement : réponds dans sa langue (dictée) ou en français (compréhension). Chacun a son Sprint et son Duel. Dans <b>Monstres</b>, bats les créatures du folklore pour remplir ton bestiaire.'],
-  ['Progresser', 'Chaque jour, un défi : 10, 20, 30 ou 50 bonnes réponses. Enchaîne les jours, gagne des titres, des badges… et trouve les badges secrets. Touche la ligne du défi en haut pour voir ta progression.']
+  ['Réviser, Bibliothèque et Monstres', 'Dans <b>Réviser</b>, choisis <b>Vue</b> (tu lis le mot) ou <b>Ouïe</b> (tu l\'entends seulement), puis Révision, Sprint, Duel ou Verbes irréguliers. La <b>Bibliothèque</b> range tes mots, tes points faibles et des fiches de grammaire. Dans <b>Monstres</b>, bats les créatures du folklore pour remplir ton bestiaire.'],
+  ['Progresser', 'Chaque jour, un défi : dès 20 bonnes réponses, la journée compte. Va plus loin pour atteindre les paliers 40, 70, 100 et 150. Enchaîne les jours, gagne des titres, des badges… et trouve les badges secrets. Tout est dans l\'onglet Progrès.']
 ];
 /* ---------- first visit in a browser: how to put the app on the home screen ---------- */
 const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -2530,7 +2830,14 @@ function firstRun() {
 function aiPrompt() {
   const L = getLang(ui.addLang), g = ui.gen || {}, n = g.n || 30, lvl = g.lvl || 'débutant', theme = (g.theme || '').trim() || 'la vie quotidienne';
   const name = lower(L.name), extra = [];
-  if (L.code === 'en') extra.push('- Les verbes avec « to » devant (ex. « To drive = Conduire »).');
+  const ART = { es: 'El perro = Chien', it: 'Il cane = Chien', pt: 'O cão = Chien', de: 'Der Hund = Chien' };
+  if (L.code === 'en') {
+    extra.push('- Les noms sans article : jamais « a », « an » ni « the » devant (ex. « Bat = Chauve-souris », pas « A bat »). Garde l\'article seulement s\'il fait partie d\'une expression (ex. « A lot = Beaucoup »).');
+    extra.push('- Les verbes toujours avec « To » devant (ex. « To drive = Conduire »).');
+  } else if (ART[L.code]) {
+    extra.push(`- Les noms toujours avec leur article défini, pour connaître leur genre (ex. « ${ART[L.code]} »).`);
+    extra.push('- Les verbes à l\'infinitif.');
+  } else extra.push('- Les verbes à l\'infinitif.');
   if (L.code === 'ko') extra.push('- Les mots coréens en hangeul uniquement, sans romanisation.');
   return `Donne-moi une liste de ${n} mots de vocabulaire en ${name} sur le thème « ${theme} », niveau ${lvl}, pour un francophone.
 
@@ -2541,7 +2848,9 @@ Règles :
 - Commence par une ligne « # ${theme.charAt(0).toUpperCase() + theme.slice(1)} ».
 - Chaque mot et chaque traduction commencent par une majuscule (ex. « ${L.code === 'en' ? 'To drive = Conduire' : 'Mot = Traduction'} »)${L.code === 'ko' ? ', sauf le coréen qui n\'a pas de majuscules' : ''}.
 - S'il y a plusieurs traductions françaises, sépare-les par « / ».
-${extra.length ? extra.join('\n') + '\n' : ''}- Si un mot est ambigu, ajoute un indice entre parenthèses, ex. « Bat = Chauve-souris (animal) ».
+${extra.length ? extra.join('\n') + '\n' : ''}- Côté français, pas d'article : « Chauve-souris », pas « La chauve-souris ».
+- Si un mot a plusieurs sens, ajoute un indice entre parenthèses du côté français pour qu'il n'y ait aucun doute, ex. « Map = Carte (géographie) » et « Card = Carte (à jouer) ».
+- Pas deux fois le même mot dans la liste.
 - Les nombres en chiffres du côté français.
 - Seulement des mots ou des expressions courtes, pas de phrases.`;
 }
@@ -2571,8 +2880,8 @@ function toast(t, undo) {
 $('#toastB').addEventListener('click', () => { toastUndo?.(); $('#toast').style.display = 'none'; });
 
 /* ---------- events ---------- */
-const go = v => { view = v; ui.bview = null; ui.beastView = null; if (v !== 'hunt') stopBossTimer(); if (v === 'rev') setTrack('w'); if (v === 'ear') setTrack('e'); if (v === 'hunt') setTrack(ui.huntTrack || 'w'); ui.openId = null; ui.editLib = null; ui.confirm = null; ui.newLib = false; ui.addNew = false; ui.restore = null; ui.backupText = ''; if (v === 'rev' || v === 'ear') startSessionIfNeeded(); render(); };
-document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); });
+const go = v => { view = v; ui.bview = null; ui.beastView = null; if (v !== 'hunt') stopBossTimer(); if (v === 'rev') { setTrack('w'); ui.revTrack = 'w'; } if (v === 'ear') { setTrack('e'); ui.revTrack = 'e'; } if (v === 'hunt') setTrack(ui.huntTrack || 'w'); ui.openId = null; ui.editLib = null; ui.confirm = null; ui.newLib = false; ui.addNew = false; ui.restore = null; ui.backupText = ''; if (v === 'rev' || v === 'ear') startSessionIfNeeded(); render(); };
+document.querySelector('nav.bottom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v === 'rev' && ui.revTrack === 'e' ? 'ear' : b.dataset.v); window.scrollTo(0, 0); });
 $('#gear').addEventListener('click', () => go(view === 'set' ? 'rev' : 'set'));
 $('#score').addEventListener('click', () => go(view === 'help' ? 'rev' : 'help'));
 $('#bestBtn').addEventListener('click', () => go(view === 'best' ? 'rev' : 'best'));
@@ -2583,6 +2892,35 @@ $('#main').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'f') submit($('#ans')?.value || '');
+  if (f.id === 'vf') verbAnswer($('#ans')?.value || '');
+  if (f.classList.contains('amrow')) {
+    const w = words.get(f.dataset.id), side = f.dataset.side, k = f.dataset.k, hint = f.querySelector('.amin').value.trim();
+    if (!w) return;
+    const keyf = side === 'fr' ? frBase : x => normT(noHint(x), wLang(w));
+    const vals = w[side].map(x => keyf(x) === k ? (noHint(x).trim().replace(/\s+/g, ' ') + (hint ? ` (${hint})` : '')) : x);
+    update(w, { [side]: vals }); toast(hint ? 'Indice ajouté' : 'Indice retiré'); render();
+  }
+  if (f.id === 'gramf') {
+    const title = $('#gr-t').value.trim(), rule = $('#gr-r').value.trim();
+    if (!title || !rule) { toast('Écris au moins un titre et la règle.'); return; }
+    const ex = $('#gr-e').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const [a, b] = x.split(/\s+=\s+/); return [a, b || '']; });
+    const lang = ui.libLang, g = cfg.gram || (cfg.gram = {}), list = g[lang] || (g[lang] = []);
+    const r = { id: ui.gramEdit || uid(), title, rule, ex, trap: $('#gr-p').value.trim() };
+    const i = list.findIndex(x => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r);
+    ui.gramForm = false; ui.gramEdit = null; ui.gramOpen = r.id; saveCfg(); toast('Règle enregistrée'); render();
+  }
+  if (f.id === 'gramimp') {
+    const rs = parseGram($('#gai-r').value);
+    if (!rs.length) { toast('Aucune fiche reconnue : vérifie que la réponse commence par « ## Titre ».'); return; }
+    const g = cfg.gram || (cfg.gram = {}); g[ui.libLang] = [...(g[ui.libLang] || []), ...rs];
+    ui.gramAi = false; saveCfg(); toast(`${plural(rs.length, 'fiche créée', 'fiches créées')}`); render();
+  }
+  if (f.id === 'verbimp') {
+    const r = parseVerbs($('#vai-r').value);
+    if (!r.list.length) { toast('Aucun verbe reconnu : chaque ligne doit être « infinitif = traduction | forme 1 | forme 2 ».'); return; }
+    const v = cfg.verbs || (cfg.verbs = {}); v[ui.libLang] = r;
+    ui.verbAi = false; saveCfg(); toast(`${plural(r.list.length, 'verbe ajouté', 'verbes ajoutés')}`); render();
+  }
   if (f.id === 'sf') sprintAnswer($('#ans')?.value || '');
   if (f.id === 'bf') bossAnswer($('#ans')?.value || '');
   if (f.id === 'df') duelAnswer($('#ans')?.value || '');
@@ -2653,13 +2991,14 @@ $('#main').addEventListener('click', e => {
   if (a === 'collback') go('prog');
   if (a === 'bestiary') go('best');
   if (a === 'bestback') { go('hunt'); }
+  if (a === 'revtrack') { go(b.dataset.k === 'e' ? 'ear' : 'rev'); return; }
   if (a === 'hunttrack') { stopBossTimer(); ui.huntTrack = b.dataset.k; ui.boss = null; setTrack(ui.huntTrack); render(); }
   if (a === 'bestsort') { ui.bestSort = b.dataset.k; render(); }
   if (a === 'beast') { ui.beastView = b.dataset.k; render(); }
   if (a === 'duelgo') duelStart();
   if (a === 'duelplay') duelPlay();
   if (a === 'duelsetup') { ui.duel = { state: 'setup' }; render(); }
-  if (a === 'goal') { cfg.stats.goal = Number(b.dataset.val); cfg.stats.goals = { ...(cfg.stats.goals || {}), [ymd(Date.now())]: cfg.stats.goal }; if (todayCount() >= cfg.stats.goal && (cfg.stats.days || {})[ymd(Date.now())]) ui.goalDone = false; saveCfg(); render(); celebrate(); }
+  if (a === 'goal-old') { cfg.stats.goal = Number(b.dataset.val); cfg.stats.goals = { ...(cfg.stats.goals || {}), [ymd(Date.now())]: cfg.stats.goal }; if (todayCount() >= cfg.stats.goal && (cfg.stats.days || {})[ymd(Date.now())]) ui.goalDone = false; saveCfg(); render(); celebrate(); }
   if (a === 'party') { ui.celebrate = false; render(); }
   if (a === 'bview') { ui.bview = { k: b.dataset.k, t: b.dataset.t }; render(); }
   if (a === 'bclose' && (e.target === b || e.target.closest('button[data-a="bclose"]'))) { ui.bview = null; ui.beastView = null; render(); }
@@ -2700,6 +3039,26 @@ $('#main').addEventListener('click', e => {
   if (a === 'newlib') { ui.newLib = !ui.newLib; render(); if (ui.newLib) $('#n-n')?.focus(); }
   if (a === 'editlib') { ui.editLib = ui.editLib === b.dataset.id ? null : b.dataset.id; ui.confirm = null; render(); }
   if (a === 'askdel') { ui.confirm = b.dataset.k; render(); }
+  if (a === 'libtab') { ui.libTab = b.dataset.k; ui.gramForm = false; ui.gramAi = false; ui.verbAi = false; ui.confirm = null; render(); }
+  if (a === 'weaktr') { ui.weakTr = b.dataset.k; render(); }
+  if (a === 'weakrev' || a === 'confrev' || a === 'likerev') {
+    const lang = ui.libLang, tr = ui.weakTr || 'w';
+    const ids = a === 'weakrev' ? weakList(lang, tr).map(x => x.w.id) : uniq((a === 'confrev' ? confPairs(lang) : lookAlikes(lang)).flatMap(c => [c.a.id, c.b.id]));
+    startFocus(ids, a === 'weakrev' ? tr : TR);
+  }
+  if (a === 'rerev') { session = null; ui.mode = 'rev'; startSessionIfNeeded(); render(); }
+  if (a === 'goweak') { ui.libTab = 'faibles'; go('lib'); }
+  if (a === 'gramopen') { ui.gramOpen = ui.gramOpen === b.dataset.id ? null : b.dataset.id; render(); }
+  if (a === 'gramadd') { ui.gramForm = true; ui.gramEdit = null; ui.gramAi = false; render(); $('#gr-t')?.focus(); }
+  if (a === 'gramedit') { ui.gramForm = true; ui.gramEdit = b.dataset.id; render(); $('#gramf')?.scrollIntoView({ block: 'center' }); }
+  if (a === 'gramcancel') { ui.gramForm = false; ui.gramEdit = null; render(); }
+  if (a === 'gramdel') { const g = cfg.gram || {}; g[ui.libLang] = (g[ui.libLang] || []).filter(r => r.id !== b.dataset.id); ui.confirm = null; saveCfg(); toast('Règle supprimée'); render(); }
+  if (a === 'gramai') { ui.gramAi = !ui.gramAi; ui.gramForm = false; render(); }
+  if (a === 'gramcopy') { ui.gramTopic = $('#gai-t')?.value || ''; copyPrompt(gramPrompt(ui.libLang, ui.gramTopic)); }
+  if (a === 'verbai') { ui.verbAi = !ui.verbAi; render(); }
+  if (a === 'verbcopy') copyPrompt(verbPrompt(ui.libLang));
+  if (a === 'verbtrain') { if (!cfg.filt.on.includes(ui.libLang)) { cfg.filt.on = [...cfg.filt.on, ui.libLang]; saveCfg(); } ui.mode = 'verbs'; ui.vq = null; go('rev'); }
+  if (a === 'goverbs') { ui.libTab = 'verbes'; go('lib'); }
   if (a === 'addlang') { addLanguage(b.dataset.n, b.dataset.c); toast(`Bibliothèque « ${b.dataset.n} » créée`); render(); }
   if (a === 'dellib' || a === 'dellang') {
     const id = b.dataset.id;
