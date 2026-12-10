@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.8.1';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -314,7 +314,7 @@ function lum(hex) {
 /* dark theme: badges and monsters drawn on the card colour (#161b2e), file name ending in -d.webp.
    Only the images listed here exist in a dark version; the others keep their white version. */
 // every badge has its dark version; monsters are added here as they are made
-const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma"]);
+const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma", "ahuizotl", "ammit", "anansi", "babayaga", "bakunawa", "banshee", "basilic", "biche", "bigfoot", "bulgasari", "bunyip", "cavalier", "cerbere", "chimere", "chupacabra", "curupira", "cyclope", "djinn", "dokkaebi", "drac", "dragon", "draugr", "fenrir", "gargouille", "garuda", "geryon", "gevaudan", "gobelin", "golem", "griffon", "grootslang", "gumiho", "haetae", "harpie", "hydre", "impundulu", "jiangshi", "jormungandr", "jorogumo", "juments", "kappa", "kelpie", "kitsune", "kraken", "lamassu", "leshy", "lionnemee", "loupgarou", "manticore", "mapinguari", "meduse", "minotaure"]);
 const hasDark = base => base.startsWith('badge-') || DARK_BOSS.has(base.replace(/^boss-/, ''));
 const isDark = () => cfg.theme.mode === 'dark' || (cfg.theme.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 function swapDark(root) {
