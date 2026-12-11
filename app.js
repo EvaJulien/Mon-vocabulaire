@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.8.1';
+const APP_VERSION = '3.9.0';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -314,7 +314,7 @@ function lum(hex) {
 /* dark theme: badges and monsters drawn on the card colour (#161b2e), file name ending in -d.webp.
    Only the images listed here exist in a dark version; the others keep their white version. */
 // every badge has its dark version; monsters are added here as they are made
-const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma", "ahuizotl", "ammit", "anansi", "babayaga", "bakunawa", "banshee", "basilic", "biche", "bigfoot", "bulgasari", "bunyip", "cavalier", "cerbere", "chimere", "chupacabra", "curupira", "cyclope", "djinn", "dokkaebi", "drac", "dragon", "draugr", "fenrir", "gargouille", "garuda", "geryon", "gevaudan", "gobelin", "golem", "griffon", "grootslang", "gumiho", "haetae", "harpie", "hydre", "impundulu", "jiangshi", "jormungandr", "jorogumo", "juments", "kappa", "kelpie", "kitsune", "kraken", "lamassu", "leshy", "lionnemee", "loupgarou", "manticore", "mapinguari", "meduse", "minotaure"]);
+const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma", "ahuizotl", "ammit", "anansi", "babayaga", "bakunawa", "banshee", "basilic", "biche", "bigfoot", "bulgasari", "bunyip", "cavalier", "cerbere", "chimere", "chupacabra", "curupira", "cyclope", "djinn", "dokkaebi", "drac", "dragon", "draugr", "fenrir", "gargouille", "garuda", "geryon", "gevaudan", "gobelin", "golem", "griffon", "grootslang", "gumiho", "haetae", "harpie", "hydre", "impundulu", "jiangshi", "jormungandr", "jorogumo", "juments", "kappa", "kelpie", "kitsune", "kraken", "lamassu", "leshy", "lionnemee", "loupgarou", "manticore", "mapinguari", "meduse", "minotaure", "mokele", "naga", "ninkinanka", "nuckelavee", "oni", "orthros", "pegase", "pixiu", "quetzalcoatl", "raiju", "rakshasa", "roussalka", "sanglier", "selkie", "simurgh", "sphinx", "strigoi", "stymphale", "taniwha", "tarasque", "taureau", "tengu", "thunderbird", "tikbalang", "troll", "vaccares", "vouivre", "wendigo", "yacumama", "yeti"]);
 const hasDark = base => base.startsWith('badge-') || DARK_BOSS.has(base.replace(/^boss-/, ''));
 const isDark = () => cfg.theme.mode === 'dark' || (cfg.theme.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 function swapDark(root) {
@@ -1834,7 +1834,13 @@ const BEASTS = [
     fact: "Le Houma figure sur les armoiries de l'Ouzbékistan, et un oiseau Homa stylisé sert de logo à la compagnie aérienne Iran Air.",
     meaning: "Le Houma est le symbole de la chance et du pouvoir qu'on ne peut pas prendre de force : il se reçoit du ciel. Il rappelait aux rois que leur couronne était un don, pas un dû.",
     origin: "Des légendes de Perse et d'Asie centrale, chantées par les poètes persans du Moyen Âge.",
-    tip: "Un combat classique : reste dans son ombre, la chance te sourira." }
+    tip: "Un combat classique : reste dans son ombre, la chance te sourira." },
+  { id: "vaccares", name: "La Bête du Vaccarès", from: "Camargue, France", reg: "Europe", rar: "Rare", cond: "day", rules: ["fragile"], mode: "both",
+    story: "Au printemps de l'an 1417, Jaume Roubaud, gardian d'une manade de taureaux sauvages, chevauche seul dans les marais qui bordent l'étang du Vaccarès. Dans les roseaux, il aperçoit une créature qu'aucun homme n'aurait dû voir : un corps de bouc, des cornes, et le visage d'un très vieil homme à la longue barbe blanche. Et la bête parle. Elle lui raconte qu'elle est un dieu ancien, adoré jadis par les païens, et qu'elle vit cachée depuis des siècles, oubliée de tous. Après la peur vient la pitié, puis une étrange amitié : le gardian revient la voir, l'écoute et la protège, jusqu'au jour où la vieille divinité, épuisée, s'éteint au milieu des marais.",
+    fact: "La Bête du Vaccarès est un roman de Joseph d'Arbaud publié en 1926, écrit en provençal avec la traduction française en regard. Il se présente comme le journal d'un gardian du XVe siècle.",
+    meaning: "La bête est le dernier des faunes, ces dieux mi-hommes mi-boucs de l'Antiquité, qui meurt dans un monde devenu chrétien. Le livre parle de la fin d'un monde ancien et de la tendresse qu'on peut avoir pour ce qui disparaît.",
+    origin: "Du roman de Joseph d'Arbaud (1926), devenu un classique de la littérature provençale et de la Camargue.",
+    tip: "Une vieille divinité fragile : une seule vie, ne te trompe pas." }
 ];
 // hidden chance of appearing, by rarity (relative weights)
 const RATE = { Commun: 5, Rare: 2.5, Nocturne: 4, Saisonnier: 5, Légendaire: 0.6 };
