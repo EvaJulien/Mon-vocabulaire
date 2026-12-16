@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.10.1';
+const APP_VERSION = '3.11.1';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -167,7 +167,7 @@ const defaultCfg = () => ({
 
 let words = new Map();
 let cfg = defaultCfg();
-let view = 'rev';
+let view = 'home';
 let backend = null;
 let framed = false;
 let session = null;
@@ -334,7 +334,7 @@ function lum(hex) {
 /* dark theme: badges and monsters drawn on the card colour (#161b2e), file name ending in -d.webp.
    Only the images listed here exist in a dark version; the others keep their white version. */
 // every badge has its dark version; monsters are added here as they are made
-const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma", "ahuizotl", "ammit", "anansi", "babayaga", "bakunawa", "banshee", "basilic", "biche", "bigfoot", "bulgasari", "bunyip", "cavalier", "cerbere", "chimere", "chupacabra", "curupira", "cyclope", "djinn", "dokkaebi", "drac", "dragon", "draugr", "fenrir", "gargouille", "garuda", "geryon", "gevaudan", "gobelin", "golem", "griffon", "grootslang", "gumiho", "haetae", "harpie", "hydre", "impundulu", "jiangshi", "jormungandr", "jorogumo", "juments", "kappa", "kelpie", "kitsune", "kraken", "lamassu", "leshy", "lionnemee", "loupgarou", "manticore", "mapinguari", "meduse", "minotaure", "mokele", "naga", "ninkinanka", "nuckelavee", "oni", "orthros", "pegase", "pixiu", "quetzalcoatl", "raiju", "rakshasa", "roussalka", "sanglier", "selkie", "simurgh", "sphinx", "strigoi", "stymphale", "taniwha", "tarasque", "taureau", "tengu", "thunderbird", "tikbalang", "troll", "vaccares", "vouivre", "wendigo", "yacumama", "yeti"]);
+const DARK_BOSS = new Set(["ladon", "apophis", "serket", "bennou", "momie", "sobek", "khepri", "chacal", "taweret", "medjed", "seth", "orochi", "nue", "omukade", "gashadokuro", "umibozu", "nekomata", "kamaitachi", "ushioni", "kasaobake", "baku", "leviathan", "scylla", "charybde", "cetus", "aspidochelone", "lusca", "makara", "hippocampe", "bakekujira", "sirene", "graoully", "melusine", "ankou", "carcolh", "coulobre", "korrigan", "chevalmallet", "bugulnoz", "dahu", "dragonrouge", "dragonblanc", "glatissante", "chevaliervert", "cathpalug", "twrch", "geantmsm", "afanc", "cerfblanc", "gwiber", "zmei", "kochtchei", "oiseaufeu", "sirine", "likho", "kikimora", "vodianoi", "psoglav", "tchort", "domovoi", "rokh", "bahamut", "ifrit", "divblanc", "zahhak", "goule", "karkadann", "shadhavar", "almiraj", "houma", "ahuizotl", "ammit", "anansi", "babayaga", "bakunawa", "banshee", "basilic", "biche", "bigfoot", "bulgasari", "bunyip", "cavalier", "cerbere", "chimere", "chupacabra", "curupira", "cyclope", "djinn", "dokkaebi", "drac", "dragon", "draugr", "fenrir", "gargouille", "garuda", "geryon", "gevaudan", "gobelin", "golem", "griffon", "grootslang", "gumiho", "haetae", "harpie", "hydre", "impundulu", "jiangshi", "jormungandr", "jorogumo", "juments", "kappa", "kelpie", "kitsune", "kraken", "lamassu", "leshy", "lionnemee", "loupgarou", "manticore", "mapinguari", "meduse", "minotaure", "mokele", "naga", "ninkinanka", "nuckelavee", "oni", "orthros", "pegase", "pixiu", "quetzalcoatl", "raiju", "rakshasa", "roussalka", "sanglier", "selkie", "simurgh", "sphinx", "strigoi", "stymphale", "taniwha", "tarasque", "taureau", "tengu", "thunderbird", "tikbalang", "troll", "vaccares", "vouivre", "wendigo", "yacumama", "yeti", "nian", "krampus"]);
 const hasDark = base => base.startsWith('badge-') || DARK_BOSS.has(base.replace(/^boss-/, ''));
 const isDark = () => cfg.theme.mode === 'dark' || (cfg.theme.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 function swapDark(root) {
@@ -2222,6 +2222,27 @@ function downloadBackup() {
   toast('Sauvegarde téléchargée');
 }
 
+/* ---------- home: the score band, then one tile per page ---------- */
+const HICO = {
+  hunt: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/>',
+  lib: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  rev: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  prog: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+  add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  best: '<path d="M4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9.5 7.5c1-1 3-1 4 0M9 11h.01M14 11h.01M10 13.5c1 .7 2.5.7 3.5 0"/>',
+  set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+};
+function renderHome() {
+  const ico = k => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HICO[k]}</svg>`;
+  const due = [...words.values()].filter(w => cfg.filt.on.includes(wLang(w)) && isDue(w)).length;
+  const got = BEASTS.filter(x => captured((cfg.beasts || {})[x.id])).length;
+  const t = (v, name, sub) => `<button class="htile" data-a="goview" data-v="${v}"><span class="hic">${ico(v)}</span><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  return `<section class="home">
+    <div class="hgrid">${t('hunt', 'Monstres', 'Chasse et boss')}${t('lib', 'Bibliothèque', plural(words.size, 'mot', 'mots'))}</div>
+    <button class="hbig" data-a="goview" data-v="rev"><span class="hic">${ico('rev')}</span><span><b>Réviser</b><small>${due ? plural(due, 'mot à revoir', 'mots à revoir') : 'Tout est à jour'}</small></span></button>
+    <div class="hgrid">${t('prog', 'Progrès', 'Calendrier et succès')}${t('add', 'Ajouter', 'Nouveaux mots')}${t('best', 'Bestiaire', `${got}/${BEASTS.length} créatures`)}${t('set', 'Réglages', '')}</div>
+  </section>`;
+}
 /* ---------- render ---------- */
 function renderHeader() {
   const all = [...words.values()];
@@ -2244,7 +2265,11 @@ function renderHeader() {
   popBox = -1;
   document.querySelectorAll('nav.bottom button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view || (b.dataset.v === 'rev' && view === 'ear') || (b.dataset.v === 'hunt' && view === 'best')));
   $('#gear').setAttribute('aria-pressed', view === 'set');
+  document.body.classList.toggle('sub', view !== 'home');
+  $('#pTitle').textContent = PAGE_NAMES[view] || '';
+  $('#mPts').textContent = fmt(sc) + ' pts';
 }
+const PAGE_NAMES = { rev: 'Réviser', ear: 'Réviser', hunt: 'Monstres', lib: 'Bibliothèque', add: 'Ajouter', help: 'Les points', prog: 'Progrès', best: 'Bestiaire', coll: 'Succès', set: 'Réglages' };
 function ansChips() {
   const f = cfg.filt, act = cfg.langs.filter(l => f.on.includes(l.id)), S = answerLangs();
   const opts = [['fr', 'Français'], ...act.map(l => [l.id, l.name])].map(([v, l]) => [v, l, !f.mix && S.includes(v)]);
@@ -2820,7 +2845,7 @@ function renderHelp() {
       <li>La case <b>3 mois</b> (avec la couronne) vaut 40 points : un mot qui y arrive est <b>maîtrisé</b>.</li>
       <li>Il faut au moins 2 mois de bonnes réponses (1, 3, 7, 16 puis 35 jours) pour qu'un mot arrive dans la case 3 mois.</li>
       <li>Le <b>défi du jour</b> (le petit cercle sous le titre) : la journée compte dès 20 bonnes réponses, puis tu peux atteindre les paliers 40, 70, 100 et 150. La <b>série</b> compte les jours d'affilée où tu fais au moins 20 bonnes réponses.</li>
-      <li>Ton <b>titre</b> (Débutant, Apprenti, Lecteur…) évolue avec ton score. L'onglet <b>Progrès</b> montre ta progression, ton calendrier et tes succès.</li>
+      <li>Ton <b>titre</b> (Débutant, Apprenti, Lecteur…) évolue avec ton score. La case <b>Progrès</b> de l'accueil montre ta progression, ton calendrier et tes succès.</li>
     </ul>
     <div class="row"><button class="btn" data-a="gorev">Réviser</button></div>
   </section>`;
@@ -2873,7 +2898,7 @@ function render(fromSnap) {
   const banner = !ui.newVersion ? '' : ui.updFailed
     ? `<div class="upd"><span>La version ${esc(ui.newVersion)} ne s'installe pas : sur GitHub, <b>app.js</b> ou <b>style.css</b> n'ont pas été remplacés (version installée : ${APP_VERSION}). Renvoie tous les fichiers, attends la coche verte, puis réessaie.</span><button class="btn small" data-a="update">Réessayer</button></div>`
     : `<div class="upd"><span>Nouvelle version disponible (${esc(ui.newVersion)})</span><button class="btn small" data-a="update">Mettre à jour</button></div>`;
-  $('#main').innerHTML = banner + (view === 'rev' || view === 'ear' ? renderRev() : view === 'hunt' ? renderHunt() : view === 'lib' ? renderLib() : view === 'add' ? renderAdd() : view === 'help' ? renderHelp() : view === 'prog' ? renderProg() : view === 'best' ? renderBest() : view === 'coll' ? renderColl() : renderSet()) + (renderInstall() || renderWelcome());
+  $('#main').innerHTML = banner + (view === 'home' ? renderHome() : view === 'rev' || view === 'ear' ? renderRev() : view === 'hunt' ? renderHunt() : view === 'lib' ? renderLib() : view === 'add' ? renderAdd() : view === 'help' ? renderHelp() : view === 'prog' ? renderProg() : view === 'best' ? renderBest() : view === 'coll' ? renderColl() : renderSet()) + (renderInstall() || renderWelcome());
   if (isPlay()) {
     const a = $('#ans');
     const card = document.querySelector('.card');
@@ -2913,7 +2938,7 @@ function autoSay(key, text, langId) {
 
 /* ---------- welcome screen for a new user ---------- */
 const WELCOME = [
-  ['Bienvenue !', 'Plume &amp; Croc t\'aide à retenir les mots de tes cours. Commence par ajouter tes mots avec l\'onglet <b>Ajouter</b>, en bas à droite : un par un, en collant une liste, ou en demandant une liste toute prête à une IA (l\'appli te prépare la demande).'],
+  ['Bienvenue !', 'Plume &amp; Croc t\'aide à retenir les mots de tes cours. Commence par ajouter tes mots avec la case <b>Ajouter</b> de l\'accueil : un par un, en collant une liste, ou en demandant une liste toute prête à une IA (l\'appli te prépare la demande).'],
   ['Réviser au bon moment', 'Traduis chaque mot en écrivant ta réponse. Juste : le mot monte d\'une case et revient plus tard (1 jour, 3 jours, 1 semaine… jusqu\'à 3 mois). Raté : il revient vite. Plus un mot monte, plus il rapporte de points.'],
   ['Réviser, Bibliothèque et Monstres', 'Dans <b>Réviser</b>, choisis <b>Vue</b> (tu lis le mot) ou <b>Ouïe</b> (tu l\'entends seulement), puis Révision, Sprint, Duel ou Verbes irréguliers. La <b>Bibliothèque</b> range tes mots, tes points faibles et des fiches de grammaire. Dans <b>Monstres</b>, bats les créatures du folklore pour remplir ton bestiaire.'],
   ['Progresser', 'Chaque jour, un défi : dès 20 bonnes réponses, la journée compte. Va plus loin pour atteindre les paliers 40, 70, 100 et 150. Enchaîne les jours, gagne des titres, des badges… et trouve les badges secrets. Tout est dans l\'onglet Progrès.']
@@ -3015,11 +3040,12 @@ $('#toastB').addEventListener('click', () => { toastUndo?.(); $('#toast').style.
 /* ---------- events ---------- */
 const go = v => { if (v === 'lib') { ui.libOpen = null; ui.aiSort = false; } view = v; ui.bview = null; ui.beastView = null; if (v !== 'hunt') stopBossTimer(); if (v === 'rev') { setTrack('w'); ui.revTrack = 'w'; } if (v === 'ear') { setTrack('e'); ui.revTrack = 'e'; } if (v === 'hunt') setTrack(ui.huntTrack || 'w'); ui.openId = null; ui.editLib = null; ui.confirm = null; ui.newLib = false; ui.addNew = false; ui.restore = null; ui.backupText = ''; if (v === 'rev' || v === 'ear') startSessionIfNeeded(); render(); };
 document.querySelector('nav.bottom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v === 'rev' && ui.revTrack === 'e' ? 'ear' : b.dataset.v); window.scrollTo(0, 0); });
-$('#gear').addEventListener('click', () => go(view === 'set' ? 'rev' : 'set'));
-$('#score').addEventListener('click', () => go(view === 'help' ? 'rev' : 'help'));
-$('#bestBtn').addEventListener('click', () => go(view === 'best' ? 'rev' : 'best'));
+document.querySelector('header h1').addEventListener('click', () => { if (view !== 'home') { go('home'); window.scrollTo(0, 0); } });
+$('#gear').addEventListener('click', () => go(view === 'set' ? 'home' : 'set'));
+$('#score').addEventListener('click', () => go(view === 'help' ? 'home' : 'help'));
+$('#bestBtn').addEventListener('click', () => go(view === 'best' ? 'home' : 'best'));
 $('#lastBtn').addEventListener('click', () => { go('prog'); ui.bview = { k: 'last' }; render(); });
-$('#sStreak').addEventListener('click', () => go(view === 'prog' ? 'rev' : 'prog'));
+$('#sStreak').addEventListener('click', () => go(view === 'prog' ? 'home' : 'prog'));
 
 $('#main').addEventListener('submit', e => {
   e.preventDefault();
@@ -3135,6 +3161,7 @@ $('#main').addEventListener('click', e => {
   if (a === 'extra') { session = newSession(true); next(); render(); }
   if (a === 'goadd') go('add');
   if (a === 'gorev') go('rev');
+  if (a === 'goview') { const v = b.dataset.v; go(v === 'rev' && ui.revTrack === 'e' ? 'ear' : v); window.scrollTo(0, 0); return; }
   if (a === 'mode') { stopSprint(); stopBossTimer(); ui.mode = b.dataset.k; ui.sprint = null; ui.boss = null; ui.duel = null; if (ui.mode === 'rev') startSessionIfNeeded(); render(); }
   if (a === 'sprintgo') sprintStart();
   if (a === 'bossgo') bossStart();
