@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.10.1';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -36,44 +36,59 @@ today = aujourd'hui
 Saturday = samedi`;
 const THEMES = [
   ['Politesse et expressions',
-   "bonjour salut merci s'il vous plait s'il te plait pardon excusez moi excuse moi au revoir bienvenue oui non d'accord bonsoir bonne nuit de rien felicitations bravo enchante desole bonne journee a bientot a plus tard ca va comment ca va peut etre bien sur",
-   "hello hi thanks thank you please sorry excuse me goodbye bye welcome yes no okay ok good morning good evening good night you're welcome congratulations nice to meet you how are you maybe of course"],
+   "bonjour salut merci s'il vous plait s'il te plait pardon excusez moi excuse moi au revoir bienvenue oui non d'accord bonsoir bonne nuit de rien felicitations bravo enchante desole bonne journee a bientot a plus tard ca va comment ca va peut etre bien sur je voudrais est ce que je peux avoir",
+   "hello hi thanks thank you please sorry excuse me goodbye bye welcome yes no okay ok good morning good evening good night you're welcome congratulations nice to meet you how are you maybe of course i would like can i have"],
   ['Chiffres et nombres',
-   "zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt trente quarante cinquante soixante cent cents mille million milliard premier premiere deuxieme troisieme quatrieme cinquieme dernier moitie quart double nombre numero chiffre douzaine",
-   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third fourth fifth last half quarter number dozen"],
+   "zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt trente quarante cinquante soixante cent cents mille million milliard premier premiere deuxieme troisieme quatrieme cinquieme",
+   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third fourth fifth"],
   ['Temps et calendrier',
-   "lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre aujourd'hui demain hier semaine mois annee an ans jour jours matin apres midi soir soiree nuit midi minuit heure heures minute seconde week end saison printemps ete automne hiver tous les jours toujours jamais souvent parfois maintenant tard tot bientot date anniversaire calendrier horaire",
-   "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today tomorrow yesterday week month year day morning afternoon evening night noon midnight hour minute second weekend season spring summer autumn fall winter always never often sometimes now late early soon date birthday o'clock"],
+   "lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre aujourd'hui demain hier semaine mois annee an ans jour jours matin apres midi soir soiree nuit midi minuit heure heures minute seconde week end saison printemps ete automne hiver tous les jours toujours jamais souvent parfois maintenant tard tot bientot date anniversaire calendrier horaire demi quart temps libre",
+   "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today tomorrow yesterday week month year day morning afternoon evening night noon midnight hour minute second weekend season spring summer autumn fall winter always never often sometimes now late early soon date birthday o'clock half quarter free time years old"],
   ['Famille et relations',
    "mere pere maman papa frere soeur fils fille enfant enfants bebe mari femme epouse copine copain petite amie petit ami ami amie amis parents grand mere grand pere oncle tante cousin cousine neveu niece famille relation couple mariage marie voisin voisine homme garcon gens personne",
    "mother father mom mum dad brother sister son daughter child children baby husband wife girlfriend boyfriend friend friends parents grandmother grandfather uncle aunt cousin nephew niece family relationship couple wedding married neighbour neighbor man woman boy girl people person"],
   ['Travail et chantier',
-   "travail boulot travailler batiment construction chantier ouvrier electricien plombier macon patron chef collegue client outil outils marteau perceuse tournevis cable fil mur toit beton ciment brique echelle casque bureau reunion salaire entreprise societe metier apprenti apprentissage plan electricite prise interrupteur tableau electrique gaine securite contrat stage formation bts vis clou scie metre niveau peinture",
-   "work job worker building construction site electrician plumber mason boss manager colleague coworker customer client tool tools hammer drill screwdriver cable wire wall roof concrete cement brick ladder helmet office meeting salary company business apprentice plan electricity socket outlet switch safety contract training screw nail saw tape paint"],
+   "travail boulot travailler batiment construction chantier ouvrier electricien plombier macon patron chef collegue client outil outils marteau perceuse tournevis cable fil mur toit beton ciment brique echelle casque bureau reunion salaire entreprise societe metier apprenti apprentissage plan electricite prise interrupteur tableau electrique gaine securite contrat stage formation bts vis clou scie metre niveau peinture gants bois equipe",
+   "work job worker building construction site electrician plumber mason boss manager colleague coworker customer client tool tools hammer drill screwdriver cable wire wall roof concrete cement brick ladder helmet office meeting salary company business apprentice plan electricity socket outlet switch safety contract training screw nail saw tape paint gloves wood team"],
   ['Maison',
-   "maison appartement chambre cuisine salle de bain salon toilettes porte fenetre lit table chaise canape cle loyer jardin garage escalier etage lumiere meuble placard frigo douche lampe sol plafond",
-   "house home flat apartment bedroom kitchen bathroom living room toilet door window bed table chair sofa couch key rent garden yard garage stairs floor light furniture cupboard fridge shower lamp ceiling"],
+   "maison appartement chambre cuisine salle de bain salon toilettes porte fenetre lit table chaise canape cle loyer jardin garage escalier etage lumiere meuble placard frigo douche lampe sol plafond proprietaire bailleur locataire caution bail chauffage factures machine a laver meuble meublee",
+   "house home flat apartment bedroom kitchen bathroom living room toilet door window bed table chair sofa couch key rent garden yard garage stairs floor furniture cupboard fridge shower lamp ceiling landlord tenant deposit lease heating bills washing machine furnished"],
   ['Nourriture et boissons',
-   "eau pain viande poisson poulet boeuf porc riz fruit fruits legume legumes pomme banane orange cafe the biere vin lait oeuf oeufs fromage repas petit dejeuner dejeuner diner restaurant faim soif sucre sel poivre soupe gateau nouilles kimchi boisson nourriture manger boire",
-   "water bread meat fish chicken beef pork rice fruit vegetable vegetables apple banana orange coffee tea beer wine milk egg eggs cheese meal breakfast lunch dinner restaurant hungry thirsty sugar salt pepper soup cake noodles drink food eat"],
+   "eau pain viande poisson poulet boeuf porc riz fruit fruits legume legumes pomme banane orange cafe the biere vin lait oeuf oeufs fromage repas petit dejeuner dejeuner diner restaurant faim soif sucre sel poivre soupe gateau nouilles kimchi boisson nourriture manger boire menu epice epicee",
+   "water bread meat fish chicken beef pork rice fruit vegetable vegetables apple banana orange coffee tea beer wine milk egg eggs cheese meal breakfast lunch dinner restaurant hungry thirsty sugar salt pepper soup cake noodles drink food eat menu spicy"],
   ['Transports et voyage',
    "voiture camion bus train avion metro velo moto gare aeroport billet route rue autoroute passeport visa valise hotel voyage voyager taxi vol arret station trajet essence parking conduire",
    "car truck lorry bus train plane airplane subway underground metro bike bicycle motorbike station airport ticket road street highway motorway passport visa suitcase luggage hotel trip travel journey taxi flight stop fuel petrol gas parking drive"],
   ['Corps et santé',
    "tete main mains pied pieds bras jambe jambes oeil yeux bouche dent dents dos coeur ventre nez oreille oreilles cheveux malade maladie medecin docteur hopital douleur pharmacie medicament sante fievre rhume blessure",
-   "head hand hands foot feet arm leg legs eye eyes mouth tooth teeth back heart stomach belly nose ear ears hair sick ill illness doctor hospital pain pharmacy medicine health fever cold injury"],
+   "head hand hands foot feet arm leg legs eye eyes mouth tooth teeth back heart stomach belly nose ear ears hair sick ill illness doctor hospital pain pharmacy medicine health fever injury"],
+  ['Questions',
+   "quoi qu'est ce que ou quand qui pourquoi comment combien lequel laquelle lesquels",
+   "what where when who why how which how many how much how long whose"],
+  ['Possessifs',
+   "mon ma mes ton ta tes votre vos son sa ses notre nos leur leurs",
+   "my your his her our their its"],
+  ['Directions',
+   "gauche droite tout droit loin pres a cote en face derriere devant",
+   "left right straight ahead far near next to opposite behind in front"],
+  ['Démarches et papiers',
+   "adresse formulaire signature e mail email mail rendez vous numero telephone document documents papiers dossier",
+   "address form signature email mail appointment phone number document documents papers file"],
+  ['Technologie',
+   "ordinateur imprimante 3d portable internet ecran clavier souris logiciel application appli",
+   "computer printer 3d laptop internet screen keyboard mouse software app"],
   ['Couleurs',
    "rouge bleu bleue vert verte jaune noir noire blanc blanche gris grise rose violet marron couleur",
    "red blue green yellow black white grey gray pink purple brown colour color"],
   ['Argent et achats',
-   "argent banque prix euro euros won compte carte bancaire magasin marche supermarche cher chere bon marche monnaie facture ticket caisse acheter payer vendre",
-   "money bank price euro euros won account card shop store market supermarket expensive cheap change bill receipt cashier buy pay sell"],
+   "argent banque prix euro euros won compte carte bancaire magasin marche supermarche cher chere bon marche monnaie facture ticket caisse acheter payer vendre especes liquide",
+   "money bank price euro euros won account card shop store market supermarket expensive cheap change bill receipt cashier buy pay sell cash"],
   ['Pays et langues',
    "france coree anglais anglaise francais francaise coreen coreenne pays ville langue nationalite seoul marseille angleterre amerique etats unis europe asie japon chine",
    "france korea english french korean country city town language nationality seoul marseille england america usa europe asia japan china"]
 ];
-const ADJ = "grand grande petit petite bon bonne mauvais mauvaise beau belle joli jolie nouveau nouvelle vieux vieille jeune facile difficile heureux heureuse triste fatigue fatiguee content contente chaud chaude froid froide rapide lent lente fort forte faible gentil gentille mechant drole calme occupe libre long longue court courte haut haute bas basse proche loin";
-const ADJ_EN = "big large small little good bad beautiful pretty nice new old young easy difficult hard happy sad tired glad hot warm cold fast quick slow strong weak kind funny calm busy free long short high low near far";
+const ADJ = "grand grande petit petite bon bonne mauvais mauvaise beau belle joli jolie nouveau nouvelle vieux vieille jeune facile difficile heureux heureuse triste fatigue fatiguee content contente chaud chaude froid froide rapide lent lente fort forte faible gentil gentille mechant drole calme occupe libre long longue court courte haut haute bas basse proche loin propre sale plein pleine vide lourd lourde leger legere pret prete dangereux dangereuse ferme fermee ouvert ouverte neuf neuve";
+const ADJ_EN = "big large small little good bad beautiful pretty nice new old young easy difficult hard happy sad tired glad hot warm cold fast quick slow strong weak kind funny calm busy free long short high low near far clean dirty full empty heavy light ready dangerous closed open";
 const deaccent = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const joinDigits = s => String(s).replace(/(\d)[\s.,\u00a0\u202f'’](?=\d{3}(?!\d))/g, '$1').replace(/(\d)[\s.,\u00a0\u202f'’](?=\d{3}(?!\d))/g, '$1');
 const frKey = s => deaccent(joinDigits(s).toLowerCase()).replace(/[’‘`´]/g, "'").replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -85,13 +100,14 @@ const tok = (s, en) => {
 };
 function splitKeys(list) {
   // multi-word keys are the known phrases; everything else is one word
-  const phrases = ["s'il vous plait", "s'il te plait", 'excusez moi', 'excuse moi', 'au revoir', "d'accord", 'bonne nuit', 'de rien', 'bonne journee', 'a bientot', 'a plus tard', 'ca va', 'comment ca va', 'peut etre', 'bien sur', 'thank you', 'excuse me', 'good morning', 'good evening', 'good night', "you're welcome", 'nice to meet you', 'how are you', 'of course', 'apres midi', 'week end', 'tous les jours', 'petite amie', 'petit ami', 'grand mere', 'grand pere', 'tableau electrique', 'salle de bain', 'living room', 'petit dejeuner', 'carte bancaire', 'bon marche', 'etats unis'];
+  const phrases = ["s'il vous plait", 'je voudrais', 'est ce que je peux avoir', 'i would like', 'can i have', 'temps libre', 'free time', 'years old', 'machine a laver', 'washing machine', 'how many', 'how much', 'how long', "qu'est ce que", 'tout droit', 'straight ahead', 'a cote', 'en face', 'next to', 'in front', 'rendez vous', 'e mail', 'phone number', "s'il te plait", 'excusez moi', 'excuse moi', 'au revoir', "d'accord", 'bonne nuit', 'de rien', 'bonne journee', 'a bientot', 'a plus tard', 'ca va', 'comment ca va', 'peut etre', 'bien sur', 'thank you', 'excuse me', 'good morning', 'good evening', 'good night', "you're welcome", 'nice to meet you', 'how are you', 'of course', 'apres midi', 'week end', 'tous les jours', 'petite amie', 'petit ami', 'grand mere', 'grand pere', 'tableau electrique', 'salle de bain', 'living room', 'petit dejeuner', 'carte bancaire', 'bon marche', 'etats unis'];
   let rest = ' ' + list + ' ';
   const keys = [];
   phrases.forEach(p => { if (rest.includes(' ' + p + ' ')) { keys.push(p); rest = rest.replace(' ' + p + ' ', ' '); } });
   return keys.concat(rest.split(' ').filter(Boolean)).map(k => k.replace(/'/g, ' '));
 }
 const THEME_SETS = THEMES.map(([name, fr, en]) => [name, splitKeys(fr), splitKeys(en)]);
+const NUM_FR = new Set(THEMES[1][1].split(' ').concat(['dix sept','dix huit','dix neuf','soixante dix','quatre vingt','quatre vingts','quatre vingt dix','vingt et un'])), NUM_EN = new Set(THEMES[1][2].split(' ').concat(['twenty one']));
 const ADJ_SET = splitKeys(ADJ), ADJ_EN_SET = splitKeys(ADJ_EN);
 function guessTheme(w, langCode) {
   const learned = cfg.learn || {};
@@ -99,16 +115,20 @@ function guessTheme(w, langCode) {
   const frs = w.fr.map(f => tok(f, false));
   const ens = langCode === 'en' ? w.en.map(t => tok(t, true)) : [];
   const hit = (arr, k) => arr.some(t => t.includes(' ' + k + ' '));
-  if ([...w.fr, ...w.en].some(x => /\d/.test(x))) return 'Chiffres et nombres';
+  // numbers: only when the whole answer is a number (not "3D printer", "phone number" or "neuf" meaning new)
+  const isNumFr = f => /^\d+\s*(er|re|e|eme|ème)?$/i.test(joinDigits(f).trim()) || NUM_FR.has(frKey(f).replace(/-/g, ' ').replace(/^(le|la|l') ?/, ''));
+  const isNumEn = t => /^\d+(st|nd|rd|th)?$/i.test(t.trim()) || NUM_EN.has(frKey(t).replace(/-/g, ' ').replace(/^the /, ''));
+  if (w.fr.some(f => /^\d+\s*(er|re|e|eme|ème)?$/i.test(joinDigits(f).trim())) || (w.fr.some(isNumFr) && (langCode !== 'en' || w.en.some(isNumEn)))) return 'Chiffres et nombres';
   if (langCode === 'en' && w.en.some(t => /^to\s/i.test(t.trim()))) return 'Verbes';
   let best = null, bestN = 0;
   for (const [name, fk, ek] of THEME_SETS) {
+    if (name === 'Chiffres et nombres') continue;
     const n = fk.filter(k => hit(frs, k)).length + ek.filter(k => hit(ens, k)).length;
     if (n > bestN) { best = name; bestN = n; }
   }
   if (best) return best;
   const plain = w.fr.map(frKey);
-  if (plain.some(f => /^(avoir|etre|faire|aller|se|s') /.test(f) || (!f.includes(' ') && /(er|ir|oir|re)$/.test(f) && f.length > 3))) return 'Verbes';
+  if (langCode !== 'en' && plain.some(f => /^(avoir|etre|faire|aller|se|s') /.test(f) || (!f.includes(' ') && /(er|ir|oir|re)$/.test(f) && f.length > 3))) return 'Verbes';
   if (ADJ_SET.some(k => hit(frs, k)) || ADJ_EN_SET.some(k => hit(ens, k))) return 'Adjectifs';
   return 'Divers';
 }
@@ -392,7 +412,10 @@ function autoSort(lang) {
   const hadWords = new Set([...words.values()].filter(w => wLang(w) === lang).map(wLib));
   let moved = 0;
   [...words.values()].filter(w => wLang(w) === lang).forEach(w => {
-    const id = themeId(lang, guessTheme(w, code));
+    const g = guessTheme(w, code), cur = getLib(wLib(w));
+    // nothing known about this word: leave it in a theme the user chose himself
+    if (g === 'Divers' && cur && cur.lang === lang && !/^(divers|premi[eè]res le[cç]ons)$/i.test(cur.name)) return;
+    const id = themeId(lang, g);
     if (id !== wLib(w)) { before.push([w.id, wLib(w)]); update(w, { lib: id }); moved++; }
   });
   const used = new Set([...words.values()].map(wLib));
@@ -418,7 +441,7 @@ function addLanguage(name, code) {
 
 /* ---------- progress ---------- */
 // the last title is hidden: it is never announced before being reached
-const TITLES = [[0, 'Débutant'], [50, 'Apprenti'], [150, 'Explorateur'], [400, 'Voyageur'], [1000, 'Polyglotte'], [2500, 'Maître des mots'], [5000, 'Légende'], [20000, 'Immortel', true]];
+const TITLES = [[0, 'Débutant'], [50, 'Apprenti'], [150, 'Lecteur'], [400, 'Scribe'], [1000, 'Lettré'], [2500, 'Érudit'], [5000, 'Savant'], [10000, 'Maître des mots'], [20000, 'Immortel', true]];
 const titleOf = sc => { let t = TITLES[0]; for (const x of TITLES) if (sc >= x[0]) t = x; return t[1]; };
 const nextTitle = sc => TITLES.find(x => x[0] > sc && !x[2]);
 // daily challenge: 20 good answers make the day count, then higher tiers colour it darker
@@ -747,11 +770,11 @@ function submit(val) {
 }
 function copyPrompt(t) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Demande copiée : colle-la dans ton IA.'), () => toast('Copie impossible sur cet appareil.')); }
 // review only a chosen list of words (Points faibles), in Vue or Ouïe
-function startFocus(ids, tr) {
+function startFocus(ids, tr, label) {
   if (!ids.length) return;
   ui.mode = 'rev'; go(tr === 'e' ? 'ear' : 'rev');
   const q = [...ids]; for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-  session = newSession(false); session.queue = q; session.focus = true; next(); render();
+  session = newSession(false); session.queue = q; session.focus = true; session.focusLabel = label || 'Points faibles'; next(); render();
 }
 // a wrong answer that is the translation of another of your words: shown at once and kept for Points faibles
 function noteConfusion(val, q, w) {
@@ -2279,7 +2302,7 @@ function renderRev() {
   const retype = s.state === 'wrong' && mustRetype(q);
   if (s.state === 'ask') autoSay('q' + s.done + q.id, q.prompt[0], q.pl); else autoSay('a' + s.done + q.id, q.answers[0], q.al);
   const ph = s.state === 'ask' ? 'En ' + ansName + '…' : retype ? 'Recopie en ' + ansName + '…' : 'Entrée pour le mot suivant';
-  const prog = s.extra ? `Entraînement libre · ${s.done}` : s.focus ? `Points faibles · encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)}` : `Encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)} à revoir`;
+  const prog = s.extra ? `Entraînement libre · ${s.done}` : s.focus ? `${esc(s.focusLabel || 'Points faibles')} · encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)}` : `Encore ${s.queue.length + (s.state === 'ask' ? 1 : 0)} à revoir`;
   const party = ui.celebrate ? `<div class="party"><b>Ton premier mot maîtrisé !</b><p>Ça fait au moins 2 mois que tu révises régulièrement. Bravo, continue comme ça.</p>${SUPPORT_URL ? `<p>Si l'appli t'aide à progresser, tu peux soutenir son développement.</p><div class="row"><a class="btn" href="${esc(SUPPORT_URL)}" target="_blank" rel="noopener">Soutenir l'appli</a><button class="btn ghost" type="button" data-a="party">Plus tard</button></div>` : `<div class="row"><button class="btn" type="button" data-a="party">Merci !</button></div>`}</div>` : '';
   return head + party + `<div class="card ${cls}">
     <div class="dir"><span class="flag">${esc(flagTxt)}</span><span>${s.combo >= 3 ? `<span class="combo">Série de ${s.combo}</span> · ` : ''}${prog}</span></div>
@@ -2322,15 +2345,119 @@ function renderLibWords() {
         <div class="row"><button class="btn small" type="submit">Enregistrer</button>${ui.confirm === 'lib:' + l.id ? `<button class="btn danger small" type="button" data-a="dellib" data-id="${l.id}">Confirmer : supprimer ${plural(n, 'mot', 'mots')}</button>` : `<button class="btn ghost small" type="button" data-a="askdel" data-k="lib:${l.id}">Supprimer le thème</button>`}</div></form>` : ''}
       <ul class="list">${lw.map(row).join('')}</ul>`;
   };
-  return `<section>
-    <input id="q" type="search" placeholder="Chercher un mot…" value="${esc(ui.q)}" aria-label="Chercher">
+  const head = `<input id="q" type="search" placeholder="Chercher un mot…" value="${esc(ui.q)}" aria-label="Chercher">
     ${ui.newLib ? `<form class="panel" id="nl"><label for="n-n" style="margin-top:0">Nouveau thème en ${esc(lower(L.name))}</label><input id="n-n" placeholder="ex. Chantier, Leçon 6, Verbes…"><div class="row"><button class="btn small" type="submit">Créer</button><button class="btn ghost small" type="button" data-a="newlib">Annuler</button></div></form>`
-      : `<div class="row"><button class="btn ghost small" data-a="newlib">Nouveau thème</button><button class="btn ghost small" data-a="autosort">Ranger automatiquement</button></div>`}
-    ${libs.map(libBlock).join('')}
-    ${orphan.length ? `<div class="libh"><h3>Sans thème</h3></div><ul class="list">${orphan.map(row).join('')}</ul>` : ''}
-    ${!ws.length ? `<p class="note">${q ? 'Aucun mot ne correspond.' : 'Aucun mot dans cette bibliothèque pour l’instant.'}</p>` : ''}
+      : `<div class="libtools"><button class="btn ghost small" data-a="newlib">+ Nouveau thème</button><button class="btn ghost small" data-a="autosort">Ranger automatiquement</button></div>
+      ${ui.aiSort ? `<div class="panel"><b>Ranger avec une IA</b>
+        <p class="hint" style="margin-top:4px">L'IA range tes mots selon leur sens, ce qui marche mieux que le rangement automatique pour les mots à double sens. 1. Copie la demande. 2. Colle-la dans Claude, ChatGPT ou Gemini. 3. Colle sa réponse ci-dessous.</p>
+        <div class="row"><button class="btn small" data-a="aisortcopy">Copier la demande</button></div>
+        <form id="aisortimp"><textarea id="ais-r" rows="6" placeholder="# Maison&#10;3, 8, 15"></textarea><div class="row"><button class="btn small" type="submit">Ranger mes mots</button><button class="btn ghost small" type="button" data-a="aisort">Fermer</button></div></form></div>`
+        : `<button class="linkbtn" data-a="aisort">Ranger avec une IA</button>`}`}`;
+  // a search shows the matching words at once, whatever their theme
+  if (q) return `<section>${head}
+    ${ws.length ? `<ul class="list">${ws.sort((a, b) => a.en[0].localeCompare(b.en[0])).map(row).join('')}</ul>` : '<p class="note">Aucun mot ne correspond.</p>'}</section>`;
+  // one theme open: its own page
+  const open = ui.libOpen === '_none' ? (orphan.length ? { id: '_none', name: 'Sans thème' } : null) : libs.find(l => l.id === ui.libOpen);
+  if (open) {
+    const n = open.id === '_none' ? orphan.length : ws.filter(w => wLib(w) === open.id).length;
+    return `<section><button class="back" data-a="libclose"><span aria-hidden="true">←</span> Thèmes</button>
+      ${open.id === '_none' ? `<div class="libh"><h3>Sans thème <small>${n}</small></h3></div><ul class="list">${orphan.map(row).join('')}</ul>` : libBlock(open)}
+      ${n ? `<div class="row"><button class="btn grow" data-a="librev" data-id="${open.id}">Réviser ce thème</button></div>` : '<p class="note">Aucun mot dans ce thème pour l’instant.</p>'}</section>`;
+  }
+  ui.libOpen = null;
+  const tile = (id, name, n) => `<button class="ltile" data-a="libopen" data-id="${id}"><span class="lic" aria-hidden="true">${libIcon(name)}</span><b>${esc(name)}</b><small>${plural(n, 'mot', 'mots')}</small></button>`;
+  return `<section>${head}
+    ${ws.length ? `<div class="ltiles">${libs.map(l => tile(l.id, l.name, ws.filter(w => wLib(w) === l.id).length)).join('')}${orphan.length ? tile('_none', 'Sans thème', orphan.length) : ''}</div>`
+      : `<p class="note">Aucun mot dans cette bibliothèque pour l’instant.</p>${libs.length ? `<div class="ltiles">${libs.map(l => tile(l.id, l.name, 0)).join('')}</div>` : ''}`}
   </section>`;
 }
+/* sorting the words into themes with an AI: numbered list out, "# Theme" + numbers back */
+function sortWordsOf(lang) { return [...words.values()].filter(w => wLang(w) === lang).sort((a, b) => a.en[0].localeCompare(b.en[0])); }
+function sortPrompt(lang) {
+  const L = getLang(lang), ws = sortWordsOf(lang);
+  const mine = libsOf(lang).map(l => l.name).filter(n => !/^(divers|sans th[eè]me)$/i.test(n));
+  const base = uniq([...mine, ...THEMES.map(t => t[0]), 'Verbes', 'Adjectifs']);
+  return `Range ces ${ws.length} mots de vocabulaire (${L.name} = français) par thèmes, comme dans un manuel scolaire.
+
+Règles :
+- Range chaque mot là où un élève irait naturellement le chercher, selon son sens le plus courant. Par exemple « phone number » va avec le téléphone ou les informations personnelles, pas avec les nombres, et « 3D printer » va avec les objets ou la technologie.
+- « Chiffres et nombres » ne contient que les vrais nombres (one, twenty, first…).
+- Utilise de préférence ces thèmes : ${base.join(', ')}. Tu peux en créer d'autres si c'est vraiment utile (par exemple Animaux, Vêtements, Météo), mais garde des thèmes assez larges : au moins 5 mots par thème.
+- Chaque mot va dans un seul thème. N'oublie aucun numéro.
+
+Réponds UNIQUEMENT dans ce format, sans aucun autre texte :
+# Nom du thème
+numéro, numéro, numéro
+# Autre thème
+numéro, numéro
+
+Les mots :
+${ws.map((w, i) => `${i + 1}. ${w.en.join(' / ')} = ${w.fr.join(' / ')}`).join('\n')}`;
+}
+function parseSort(text, n) {
+  const map = new Map(); let th = null;
+  String(text).split('\n').forEach(line => {
+    const t = line.replace(/\*\*/g, '').trim(); if (!t) return;
+    const h = t.match(/^#+\s*(.+?)\s*:?\s*$/);
+    if (h) { th = h[1].replace(/\s*\(\d+\)\s*$/, '').trim(); return; }
+    if (!th) return;
+    (t.match(/\d+/g) || []).forEach(x => { const i = +x; if (i >= 1 && i <= n && !map.has(i)) map.set(i, th); });
+  });
+  return map;
+}
+/* line icons for the theme tiles: chosen from the theme name */
+const LIC = {
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  helmet: '<path d="M2 18h20"/><path d="M4 18v-3a8 8 0 0 1 16 0v3"/><path d="M10 7V5h4v2"/><path d="M12 7v4"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+  plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.2 12h4.3l1.5-3 3 6 1.5-3h7.3"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/>',
+  paw: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.05Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  case: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  cap: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  tree: '<path d="M12 22v-7"/><path d="M17 15H7l3-4H8l4-6 4 6h-2l3 4z"/>',
+  ball: '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9c3.9 3.9 3.9 10.3 0 14.2M19.1 4.9c-3.9 3.9-3.9 10.3 0 14.2"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  car: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  ask: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+const LIC_RULES = [
+  [/chiffre|nombre|number|math/, 'hash'], [/temps|calendrier|date|jour|heure|mois|semaine/, 'cal'], [/famille|relation|personne|gens/, 'users'],
+  [/chantier|batiment|construction|btp/, 'helmet'], [/outil|bricol|electri|plomb/, 'wrench'], [/travail|bureau|metier|emploi|job|entreprise/, 'case'],
+  [/maison|logement|appart|cuisine|chambre|meuble/, 'home'], [/nourriture|boisson|aliment|repas|cuisine|restaurant|fruit|legume/, 'food'],
+  [/transport|voyage|vacance|aeroport|avion/, 'plane'], [/voiture|route|conduite|vehicule/, 'car'], [/corps|sante|medecin|hopital|maladie/, 'heart'],
+  [/couleur/, 'palette'], [/argent|achat|magasin|course|shopping|banque|prix/, 'bag'], [/pays|langue|nationalit|monde|geograph/, 'globe'],
+  [/ville|lieu|endroit|direction/, 'pin'], [/politesse|expression|salutation|phrase|conversation|dialogue/, 'chat'], [/verbe/, 'zap'],
+  [/adjectif|description/, 'tag'], [/animal|animaux|bete/, 'paw'], [/meteo|climat|saison/, 'cloud'], [/vetement|habit|mode/, 'shirt'],
+  [/lecon|cours|ecole|classe|leçon|etude/, 'cap'], [/nature|plante|jardin|foret|arbre/, 'tree'], [/sport|loisir|jeu/, 'ball'],
+  [/informatique|ordinateur|technologie|internet|telephone/, 'screen'], [/musique|chanson/, 'music'], [/emotion|sentiment|caractere|humeur/, 'smile'],
+  [/question/, 'ask'], [/demarche|papier|administratif|document/, 'doc'], [/possessif|pronom/, 'user'],
+  [/sans theme|divers|autre/, 'folder']
+];
+const libIcon = name => {
+  const k = deaccent(String(name).toLowerCase());
+  const hit = LIC_RULES.find(([re]) => re.test(k));
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${LIC[hit ? hit[1] : 'book']}</svg>`;
+};
 /* ---------- library: my words, weak points, to clarify, grammar, verbs ---------- */
 const LIBTABS = [['mots', 'Mes mots'], ['faibles', 'Points faibles'], ['preciser', 'À préciser'], ['gram', 'Grammaire'], ['verbes', 'Verbes']];
 function renderLib() {
@@ -2693,7 +2820,7 @@ function renderHelp() {
       <li>La case <b>3 mois</b> (avec la couronne) vaut 40 points : un mot qui y arrive est <b>maîtrisé</b>.</li>
       <li>Il faut au moins 2 mois de bonnes réponses (1, 3, 7, 16 puis 35 jours) pour qu'un mot arrive dans la case 3 mois.</li>
       <li>Le <b>défi du jour</b> (le petit cercle sous le titre) : la journée compte dès 20 bonnes réponses, puis tu peux atteindre les paliers 40, 70, 100 et 150. La <b>série</b> compte les jours d'affilée où tu fais au moins 20 bonnes réponses.</li>
-      <li>Ton <b>titre</b> (Débutant, Apprenti, Explorateur…) évolue avec ton score. L'onglet <b>Progrès</b> montre ta progression, ton calendrier et tes succès.</li>
+      <li>Ton <b>titre</b> (Débutant, Apprenti, Lecteur…) évolue avec ton score. L'onglet <b>Progrès</b> montre ta progression, ton calendrier et tes succès.</li>
     </ul>
     <div class="row"><button class="btn" data-a="gorev">Réviser</button></div>
   </section>`;
@@ -2886,7 +3013,7 @@ function toast(t, undo) {
 $('#toastB').addEventListener('click', () => { toastUndo?.(); $('#toast').style.display = 'none'; });
 
 /* ---------- events ---------- */
-const go = v => { view = v; ui.bview = null; ui.beastView = null; if (v !== 'hunt') stopBossTimer(); if (v === 'rev') { setTrack('w'); ui.revTrack = 'w'; } if (v === 'ear') { setTrack('e'); ui.revTrack = 'e'; } if (v === 'hunt') setTrack(ui.huntTrack || 'w'); ui.openId = null; ui.editLib = null; ui.confirm = null; ui.newLib = false; ui.addNew = false; ui.restore = null; ui.backupText = ''; if (v === 'rev' || v === 'ear') startSessionIfNeeded(); render(); };
+const go = v => { if (v === 'lib') { ui.libOpen = null; ui.aiSort = false; } view = v; ui.bview = null; ui.beastView = null; if (v !== 'hunt') stopBossTimer(); if (v === 'rev') { setTrack('w'); ui.revTrack = 'w'; } if (v === 'ear') { setTrack('e'); ui.revTrack = 'e'; } if (v === 'hunt') setTrack(ui.huntTrack || 'w'); ui.openId = null; ui.editLib = null; ui.confirm = null; ui.newLib = false; ui.addNew = false; ui.restore = null; ui.backupText = ''; if (v === 'rev' || v === 'ear') startSessionIfNeeded(); render(); };
 document.querySelector('nav.bottom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v === 'rev' && ui.revTrack === 'e' ? 'ear' : b.dataset.v); window.scrollTo(0, 0); });
 $('#gear').addEventListener('click', () => go(view === 'set' ? 'rev' : 'set'));
 $('#score').addEventListener('click', () => go(view === 'help' ? 'rev' : 'help'));
@@ -2914,6 +3041,25 @@ $('#main').addEventListener('submit', e => {
     const r = { id: ui.gramEdit || uid(), title, rule, ex, trap: $('#gr-p').value.trim() };
     const i = list.findIndex(x => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r);
     ui.gramForm = false; ui.gramEdit = null; ui.gramOpen = r.id; saveCfg(); toast('Règle enregistrée'); render();
+  }
+  if (f.id === 'aisortimp') {
+    const lang = ui.libLang, ws = sortWordsOf(lang), map = parseSort($('#ais-r').value, ws.length);
+    if (!map.size) { toast('Aucun rangement reconnu : la réponse doit contenir « # Thème » puis des numéros.'); return; }
+    const before = ws.map(w => [w.id, wLib(w)]), learnBefore = { ...(cfg.learn || {}) };
+    let moved = 0; cfg.learn = { ...(cfg.learn || {}) };
+    map.forEach((th, i) => {
+      const w = ws[i - 1], id = themeId(lang, th);
+      w.fr.forEach(f => cfg.learn[frKey(f)] = getLib(id).name);
+      if (id !== wLib(w)) { update(w, { lib: id }); moved++; }
+    });
+    const used = new Set([...words.values()].map(wLib));
+    const removed = cfg.libs.filter(l => l.lang === lang && !used.has(l.id) && before.some(([, lib]) => lib === l.id));
+    cfg.libs = cfg.libs.filter(l => !removed.includes(l));
+    delete cfg._dirty; saveCfg(); ui.aiSort = false; ui.libOpen = null; render();
+    const miss = ws.length - map.size;
+    toast(`${plural(moved, 'mot rangé', 'mots rangés')}${miss ? ` · ${plural(miss, 'mot oublié', 'mots oubliés')} par l'IA, restés à leur place` : ''}`, () => {
+      cfg.libs.push(...removed); cfg.learn = learnBefore; before.forEach(([id, lib]) => { const w = words.get(id); if (w) update(w, { lib }); }); saveCfg(); render();
+    });
   }
   if (f.id === 'gramimp') {
     const rs = parseGram($('#gai-r').value);
@@ -3041,7 +3187,15 @@ $('#main').addEventListener('click', e => {
     const r = autoSort(ui.libLang); ui.editLib = null; render();
     toast(r.moved ? `${plural(r.moved, 'mot rangé', 'mots rangés')} par thème` : 'Tout est déjà rangé', r.moved ? () => { r.undo(); render(); } : null);
   }
-  if (a === 'liblang') { ui.libLang = b.dataset.id; ui.editLib = null; ui.newLib = false; render(); }
+  if (a === 'liblang') { ui.libLang = b.dataset.id; ui.libOpen = null; ui.aiSort = false; ui.editLib = null; ui.newLib = false; render(); }
+  if (a === 'libopen') { ui.libOpen = b.dataset.id; ui.editLib = null; ui.openId = null; render(); window.scrollTo(0, 0); }
+  if (a === 'libclose') { ui.libOpen = null; ui.editLib = null; ui.openId = null; render(); }
+  if (a === 'librev') {
+    const id = b.dataset.id, ws = [...words.values()].filter(w => wLang(w) === ui.libLang && (id === '_none' ? !libsOf(ui.libLang).some(l => l.id === wLib(w)) : wLib(w) === id));
+    startFocus(ws.map(w => w.id), TR, id === '_none' ? 'Sans thème' : getLib(id).name);
+  }
+  if (a === 'aisort') { ui.aiSort = !ui.aiSort; render(); }
+  if (a === 'aisortcopy') copyPrompt(sortPrompt(ui.libLang));
   if (a === 'newlib') { ui.newLib = !ui.newLib; render(); if (ui.newLib) $('#n-n')?.focus(); }
   if (a === 'editlib') { ui.editLib = ui.editLib === b.dataset.id ? null : b.dataset.id; ui.confirm = null; render(); }
   if (a === 'askdel') { ui.confirm = b.dataset.k; render(); }

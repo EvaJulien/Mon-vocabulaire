@@ -250,6 +250,14 @@ h3{font-size:17px;margin:0}
 section+section{margin-top:32px}
 label{font-size:14px;color:var(--mut);display:block;margin:12px 0 4px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ltiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.ltile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 12px;min-height:96px;color:var(--ink);font:inherit;cursor:pointer}
+.ltile:hover{border-color:var(--btn)}.ltile:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ltile b{font-size:16px;line-height:1.25;overflow-wrap:anywhere}.ltile small{color:var(--mut);font-size:14px}
+.lic{width:38px;height:38px;border-radius:50%;background:var(--soft);color:light-dark(var(--btn),var(--ink));display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.libtools{display:flex;gap:8px;margin-top:10px}.libtools .btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkbtn{background:none;border:0;color:light-dark(var(--btn),var(--ink));font:500 14px Lexend,sans-serif;padding:8px 2px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.back{background:none;border:0;color:var(--ink);font:500 16px Lexend,sans-serif;padding:6px 0;min-height:44px;cursor:pointer}
 .libh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 0 6px;border-bottom:2px solid var(--ink)}
 .libh small{color:var(--mut);font-weight:400}
 .list{list-style:none;padding:0;margin:0}
