@@ -1,6 +1,6 @@
 /* Mon vocabulaire — toutes les données restent sur l'appareil (localStorage). */
 {
-const APP_VERSION = '3.11.1';
+const APP_VERSION = '3.11.3';
 const DAY = 86400000;
 const INTER = [0, 1, 3, 7, 16, 35, 90];
 const PTS = [0, 1, 2, 4, 8, 16, 40];
@@ -359,8 +359,17 @@ function applyTheme() {
   r.setProperty('--btn', p.btn || (lum(p.main) > .45 ? '#121626' : p.main));
   r.setProperty('--bandInk', lum(p.main) > .45 ? '#121626' : '#ffffff');
   if (t.mode === 'auto') r.removeProperty('color-scheme'); else r.setProperty('color-scheme', t.mode);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = p.main;
+  barMain = p.main; syncBars(true);
 }
+// phone status bar (and on some phones the bottom bar): green only while the green band is under it, the page colour otherwise
+var barMain = '#14613f', barNow = '';
+function syncBars(force) {
+  const m = document.querySelector('meta[name=theme-color]'), h = document.querySelector('header');
+  if (!m || !h) return;
+  const c = scrollY < h.offsetHeight - 4 ? barMain : getComputedStyle(document.body).backgroundColor;
+  if (force || c !== barNow) { barNow = c; m.content = c; }
+}
+addEventListener('scroll', () => syncBars(), { passive: true });
 
 /* ---------- words ---------- */
 function themeId(lang, name) {
@@ -2908,6 +2917,7 @@ function render(fromSnap) {
     if (a) { if (ansVal && session?.state === 'ask') a.value = ansVal; a.focus({ preventScroll: true }); }
   } else if (keep === 'q' && $('#q')) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   swapDark(document);
+  syncBars();
 }
 
 /* ---------- listening (speech synthesis of the phone, works offline) ---------- */

@@ -251,7 +251,7 @@ section+section{margin-top:32px}
 label{font-size:14px;color:var(--mut);display:block;margin:12px 0 4px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .pgname,.mpts{display:none}
-#bestBtn{visibility:hidden;pointer-events:none}
+#bestBtn,#lastBtn{visibility:hidden!important;pointer-events:none}
 body.sub header{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
 body.sub #boxes,body.sub #sTrack,body.sub .scorerow,body.sub #sStreak,body.sub #status,body.sub .appn{display:none}
 body.sub .top{align-items:center}body.sub .top>div{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
